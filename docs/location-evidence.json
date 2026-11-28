@@ -1,0 +1,2588 @@
+[
+  {
+    "id": "bOszjoc9TKI",
+    "location": "Valley Gallery, Naoshima",
+    "group": "Japan",
+    "description": "Yayoi Kusama’s Narcissus Garden, in the grounds of Valley Gallery on Naoshima.",
+    "coordinates": {
+      "latitude": 34.447899,
+      "longitude": 133.989434,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 120,
+      "source": "https://www.openstreetmap.org/node/13694665448"
+    },
+    "reasoning": "The mirrored spheres, outdoor planting, and stairway match Narcissus Garden; Benesse confirms its installation at Valley Gallery.",
+    "references": [
+      "https://www.openstreetmap.org/node/13694665448",
+      "https://benesse-artsite.jp/en/contact/press/pressrelease20220307_eng.pdf"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "IBsEjQIYFWE",
+    "location": "Hiroshi Sugimoto Gallery, Naoshima",
+    "group": "Japan",
+    "description": "Hiroshi Sugimoto Gallery: Time Corridors, in the Tadao Ando building at Benesse House Park.",
+    "coordinates": {
+      "latitude": 34.448607,
+      "longitude": 133.993964,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 180,
+      "source": "https://en.wikipedia.org/wiki/Hiroshi_Sugimoto_Gallery"
+    },
+    "reasoning": "The note describes an Ando gallery dedicated to photographs. Time Corridors fits both clues; the precise column and passage are not independently identified.",
+    "references": [
+      "https://en.wikipedia.org/wiki/Hiroshi_Sugimoto_Gallery",
+      "https://benesse-artsite.jp/en/art/sugimoto-gallery.html"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "SnNXhuA4aGA",
+    "location": "Benesse House Museum, Naoshima",
+    "group": "Japan",
+    "description": "A marble sculpture at Benesse House Museum, likely Kan Yasuda’s The Secret of the Sky.",
+    "coordinates": {
+      "latitude": 34.445236,
+      "longitude": 133.99073,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 100,
+      "source": "https://www.openstreetmap.org/way/1357191882"
+    },
+    "reasoning": "The photographer specifies a marble sculpture at Benesse House. The museum documents Kan Yasuda’s marble work on its basement terrace; this is a detail rather than a complete identification.",
+    "references": [
+      "https://www.openstreetmap.org/way/1357191882",
+      "https://benesse-artsite.jp/en/uploads/about/magazine/magazine_201901.pdf"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "zIEJ7AQCVYw",
+    "location": "Valley Gallery, Naoshima",
+    "group": "Japan",
+    "description": "Yayoi Kusama’s Narcissus Garden, in the grounds of Valley Gallery on Naoshima.",
+    "coordinates": {
+      "latitude": 34.447899,
+      "longitude": 133.989434,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 120,
+      "source": "https://www.openstreetmap.org/node/13694665448"
+    },
+    "reasoning": "The mirrored spheres, outdoor planting, and stairway match Narcissus Garden; Benesse confirms its installation at Valley Gallery.",
+    "references": [
+      "https://www.openstreetmap.org/node/13694665448",
+      "https://benesse-artsite.jp/en/contact/press/pressrelease20220307_eng.pdf"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "AgYXsN0G9qk",
+    "location": "ANDO MUSEUM, Naoshima",
+    "group": "Japan",
+    "description": "Curved concrete and changing daylight inside ANDO MUSEUM in Honmura, Naoshima.",
+    "coordinates": {
+      "latitude": 34.459403,
+      "longitude": 133.997021,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 60,
+      "source": "https://www.openstreetmap.org/node/2401898964"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/node/2401898964",
+      "https://benesse-artsite.jp/en/art/ando-museum.html"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "SMQUi_rWSlw",
+    "location": "Teshima Art Museum grounds",
+    "group": "Japan",
+    "description": "The hillside grounds outside Teshima Art Museum, overlooking the Seto Inland Sea.",
+    "coordinates": {
+      "latitude": 34.49001,
+      "longitude": 134.091321,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 300,
+      "source": "https://www.openstreetmap.org/way/1466139467"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/1466139467",
+      "https://benesse-artsite.jp/en/art/teshima-artmuseum.html"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "HSvruZP9iJQ",
+    "location": "Teshima Art Museum",
+    "group": "Japan",
+    "description": "The concrete shell and open sky at Teshima Art Museum.",
+    "coordinates": {
+      "latitude": 34.49001,
+      "longitude": 134.091321,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 80,
+      "source": "https://www.openstreetmap.org/way/1466139467"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/1466139467",
+      "https://benesse-artsite.jp/en/art/teshima-artmuseum.html"
+    ],
+    "equipment": {
+      "camera": "iPhone Air",
+      "lens": "Fusion 26mm f/1.6",
+      "confidence": "high",
+      "reasoning": "Built-in main camera; original EXIF reports 6mm physical focal length and f/1.6. Apple specifies 26mm full-frame equivalent. User confirmed the Summicron tag on a phone was a mistake.",
+      "references": [
+        "https://www.apple.com/iphone-air/specs/"
+      ]
+    }
+  },
+  {
+    "id": "0_AdvZLIzM8",
+    "location": "Benesse House Museum, Naoshima",
+    "group": "Japan",
+    "description": "Concrete architectural details at Benesse House Museum on Naoshima.",
+    "coordinates": {
+      "latitude": 34.445236,
+      "longitude": 133.99073,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 150,
+      "source": "https://www.openstreetmap.org/way/1357191882"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/1357191882",
+      "https://benesse-artsite.jp/en/art/benessehouse-museum.html"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "lPzllIzpMg8",
+    "location": "Benesse House Museum, Naoshima",
+    "group": "Japan",
+    "description": "Concrete architectural details at Benesse House Museum on Naoshima.",
+    "coordinates": {
+      "latitude": 34.445236,
+      "longitude": 133.99073,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 150,
+      "source": "https://www.openstreetmap.org/way/1357191882"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/1357191882",
+      "https://benesse-artsite.jp/en/art/benessehouse-museum.html"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "UuCUMR0FUfg",
+    "location": "ANDO MUSEUM, Naoshima",
+    "group": "Japan",
+    "description": "Curved concrete and changing daylight inside ANDO MUSEUM in Honmura, Naoshima.",
+    "coordinates": {
+      "latitude": 34.459403,
+      "longitude": 133.997021,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 60,
+      "source": "https://www.openstreetmap.org/node/2401898964"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/node/2401898964",
+      "https://benesse-artsite.jp/en/art/ando-museum.html"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "XQubTBUoF-0",
+    "location": "Hiroshi Sugimoto Gallery, Naoshima",
+    "group": "Japan",
+    "description": "Hiroshi Sugimoto Gallery: Time Corridors, in the Tadao Ando building at Benesse House Park.",
+    "coordinates": {
+      "latitude": 34.448607,
+      "longitude": 133.993964,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 180,
+      "source": "https://en.wikipedia.org/wiki/Hiroshi_Sugimoto_Gallery"
+    },
+    "reasoning": "The note describes an Ando gallery dedicated to photographs. Time Corridors fits both clues; the precise column and passage are not independently identified.",
+    "references": [
+      "https://en.wikipedia.org/wiki/Hiroshi_Sugimoto_Gallery",
+      "https://benesse-artsite.jp/en/art/sugimoto-gallery.html"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "NYbAgBwpLAQ",
+    "location": "Valley Gallery, Naoshima",
+    "group": "Japan",
+    "description": "Yayoi Kusama’s Narcissus Garden, in the grounds of Valley Gallery on Naoshima.",
+    "coordinates": {
+      "latitude": 34.447899,
+      "longitude": 133.989434,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 120,
+      "source": "https://www.openstreetmap.org/node/13694665448"
+    },
+    "reasoning": "The mirrored spheres, outdoor planting, and stairway match Narcissus Garden; Benesse confirms its installation at Valley Gallery.",
+    "references": [
+      "https://www.openstreetmap.org/node/13694665448",
+      "https://benesse-artsite.jp/en/contact/press/pressrelease20220307_eng.pdf"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "Iu8cazatR8g",
+    "location": "Benesse House shoreline, Naoshima",
+    "group": "Japan",
+    "description": "The shoreline near the Benesse House shop and Yayoi Kusama’s yellow Pumpkin.",
+    "coordinates": {
+      "latitude": 34.44735,
+      "longitude": 133.9952,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 250,
+      "source": "https://www.openstreetmap.org/node/2055829134"
+    },
+    "reasoning": "The note identifies the shop and Pumpkin; a point along the adjoining shoreline represents the likely camera area.",
+    "references": [
+      "https://www.openstreetmap.org/node/2055829134"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "h69wJrL4KF8",
+    "location": "Teshima Art Museum grounds",
+    "group": "Japan",
+    "description": "The hillside grounds outside Teshima Art Museum, overlooking the Seto Inland Sea.",
+    "coordinates": {
+      "latitude": 34.49001,
+      "longitude": 134.091321,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 300,
+      "source": "https://www.openstreetmap.org/way/1466139467"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/1466139467",
+      "https://benesse-artsite.jp/en/art/teshima-artmuseum.html"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "VewYc6_-O5g",
+    "location": "Chichu Garden, Naoshima",
+    "group": "Japan",
+    "description": "A bench along the garden path outside Chichu Art Museum.",
+    "coordinates": {
+      "latitude": 34.449897,
+      "longitude": 133.985903,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 250,
+      "source": "https://www.openstreetmap.org/node/4265970305"
+    },
+    "reasoning": "The outdoor garden is on the approach to the museum; the ticket-area map anchor represents that approach.",
+    "references": [
+      "https://www.openstreetmap.org/node/4265970305",
+      "https://benesse-artsite.jp/en/art/chichu.html"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "JFX6Bpa1AAg",
+    "location": "Pumpkin, Naoshima",
+    "group": "Japan",
+    "description": "Yayoi Kusama’s yellow Pumpkin on the pier near Benesse House.",
+    "coordinates": {
+      "latitude": 34.446385,
+      "longitude": 133.995645,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 60,
+      "source": "https://www.openstreetmap.org/node/2055829134"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/node/2055829134"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "_vqQofk-9GE",
+    "location": "Benesse House shoreline, Naoshima",
+    "group": "Japan",
+    "description": "The shoreline near the Benesse House shop and Yayoi Kusama’s yellow Pumpkin.",
+    "coordinates": {
+      "latitude": 34.44735,
+      "longitude": 133.9952,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 250,
+      "source": "https://www.openstreetmap.org/node/2055829134"
+    },
+    "reasoning": "The note identifies the shop and Pumpkin; a point along the adjoining shoreline represents the likely camera area.",
+    "references": [
+      "https://www.openstreetmap.org/node/2055829134"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "yMrXCcxDB3A",
+    "location": "Chichu Art Museum, Naoshima",
+    "group": "Japan",
+    "description": "Light and concrete inside Tadao Ando’s Chichu Art Museum.",
+    "coordinates": {
+      "latitude": 34.447803,
+      "longitude": 133.984761,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 120,
+      "source": "https://www.openstreetmap.org/way/401738807"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/401738807",
+      "https://benesse-artsite.jp/en/art/chichu.html"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "2bA2B3G1SvY",
+    "location": "Chichu Art Museum, Naoshima",
+    "group": "Japan",
+    "description": "Light and concrete inside Tadao Ando’s Chichu Art Museum.",
+    "coordinates": {
+      "latitude": 34.447803,
+      "longitude": 133.984761,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 120,
+      "source": "https://www.openstreetmap.org/way/401738807"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/401738807",
+      "https://benesse-artsite.jp/en/art/chichu.html"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "rx5QfTonjwo",
+    "location": "Chichu Art Museum, Naoshima",
+    "group": "Japan",
+    "description": "Light and concrete inside Tadao Ando’s Chichu Art Museum.",
+    "coordinates": {
+      "latitude": 34.447803,
+      "longitude": 133.984761,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 120,
+      "source": "https://www.openstreetmap.org/way/401738807"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/401738807",
+      "https://benesse-artsite.jp/en/art/chichu.html"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "Oj2Om6diQxs",
+    "location": "Okayama Castle",
+    "group": "Japan",
+    "description": "Okayama Castle, photographed from the surrounding Ujō Park grounds.",
+    "coordinates": {
+      "latitude": 34.66475,
+      "longitude": 133.93575,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 250,
+      "source": "https://www.openstreetmap.org/way/363563168"
+    },
+    "reasoning": "The keep is positively identified. The view suggests the nearby grounds; the estimated camera position is southwest of the keep, not a recovered GPS fix.",
+    "references": [
+      "https://www.openstreetmap.org/way/363563168",
+      "https://okayama-castle.jp/gather-introduction-en/"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "ByMQ_Q-6Dps",
+    "location": "Kōrakuen entrance, Okayama",
+    "group": "Japan",
+    "description": "A taxi outside Kōrakuen Garden in Okayama.",
+    "coordinates": {
+      "latitude": 34.670517,
+      "longitude": 133.934714,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 350,
+      "source": "https://www.openstreetmap.org/node/974602282"
+    },
+    "reasoning": "The photographer places the taxi outside the garden. Its northern entrance is the map anchor; the exact vehicle position cannot be recovered.",
+    "references": [
+      "https://www.openstreetmap.org/node/974602282"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "_eoe5gX15Cc",
+    "location": "Okayama Castle",
+    "group": "Japan",
+    "description": "Okayama Castle, photographed from the surrounding Ujō Park grounds.",
+    "coordinates": {
+      "latitude": 34.66475,
+      "longitude": 133.93575,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 250,
+      "source": "https://www.openstreetmap.org/way/363563168"
+    },
+    "reasoning": "The keep is positively identified. The view suggests the nearby grounds; the estimated camera position is southwest of the keep, not a recovered GPS fix.",
+    "references": [
+      "https://www.openstreetmap.org/way/363563168",
+      "https://okayama-castle.jp/gather-introduction-en/"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "n1JQcZlMvtA",
+    "location": "Central Okayama",
+    "group": "Japan",
+    "description": "A building along the walk between Okayama Station and Kōrakuen Garden.",
+    "coordinates": {
+      "latitude": 34.6669,
+      "longitude": 133.9274,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 900,
+      "source": "https://www.openstreetmap.org/way/1369405370"
+    },
+    "reasoning": "Only the walking route is known. This is a representative point along the central Okayama corridor, not an identified building.",
+    "references": [
+      "https://www.openstreetmap.org/way/1369405370"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "tpvqbwTQG0w",
+    "location": "TOKYO NODE, Toranomon",
+    "group": "Japan",
+    "description": "Tokyo Tower seen from TOKYO NODE during the YOSHIROTTEN exhibition at Toranomon Hills Station Tower.",
+    "coordinates": {
+      "latitude": 35.667542,
+      "longitude": 139.746911,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 80,
+      "source": "https://www.openstreetmap.org/way/1158726591"
+    },
+    "reasoning": "The note identifies the observation venue. Coordinates are placed at TOKYO NODE, where the photographer stood, rather than at the distant Tokyo Tower.",
+    "references": [
+      "https://www.openstreetmap.org/way/1158726591",
+      "https://www.tokyonode.jp/sp/yoshirotten/"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "F3HNB_wzi6s",
+    "location": "Torigoe, Tokyo",
+    "group": "Japan",
+    "description": "A parked kei car near a café on the way to SyuRo in Torigoe.",
+    "coordinates": {
+      "latitude": 35.702758,
+      "longitude": 139.783971,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 600,
+      "source": "https://syuro.shop/?mode=f1"
+    },
+    "reasoning": "SyuRo’s official address and embedded map resolve the neighborhood. The café and parking bay remain unidentified; the coordinate is the center of the shop’s published map, with a 600 m search area.",
+    "references": [
+      "https://syuro.shop/?mode=f1"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "z1rg_ZJZcDE",
+    "location": "Maison Hermès Le Forum, Ginza",
+    "group": "Japan",
+    "description": "Ann Veronica Janssens’s light installation at Maison Hermès Le Forum in Ginza.",
+    "coordinates": {
+      "latitude": 35.671957,
+      "longitude": 139.763392,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 40,
+      "source": "https://www.openstreetmap.org/node/13098468843"
+    },
+    "reasoning": "The pink spotlight installation matches the 2026–2027 exhibition at 5-4-1 Ginza.",
+    "references": [
+      "https://www.openstreetmap.org/node/13098468843",
+      "https://www.fondationdentreprisehermes.org/en/project/5-chome-4-1-ginza-tokyo-le-forum"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "9XEtqf-Jkuc",
+    "location": "Ginza Station, Tokyo",
+    "group": "Japan",
+    "description": "Tokujin Yoshioka’s Crystal of Light in Ginza Station, near exit B6.",
+    "coordinates": {
+      "latitude": 35.6721,
+      "longitude": 139.76355,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 80,
+      "source": "https://www.tokyometro.jp/news/images_h/metroNews20200318_29.pdf"
+    },
+    "reasoning": "The crystalline facets and underground location match the artist’s work. Tokyo Metro locates it near exit B6; the coordinate estimates that concourse area.",
+    "references": [
+      "https://www.tokyometro.jp/news/images_h/metroNews20200318_29.pdf",
+      "https://www.tokujin.com/works/2020-crystal-of-light/"
+    ],
+    "equipment": {
+      "camera": "iPhone Air",
+      "lens": "Fusion 26mm f/1.6",
+      "confidence": "high",
+      "reasoning": "Built-in main camera; original EXIF reports 6mm physical focal length and f/1.6. Apple specifies 26mm full-frame equivalent. User confirmed the Summicron tag on a phone was a mistake.",
+      "references": [
+        "https://www.apple.com/iphone-air/specs/"
+      ]
+    }
+  },
+  {
+    "id": "gzib03364IM",
+    "location": "TOKYO NODE, Toranomon",
+    "group": "Japan",
+    "description": "Light and color in the YOSHIROTTEN exhibition at TOKYO NODE, Toranomon Hills Station Tower.",
+    "coordinates": {
+      "latitude": 35.667542,
+      "longitude": 139.746911,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 80,
+      "source": "https://www.openstreetmap.org/way/1158726591"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/1158726591",
+      "https://www.tokyonode.jp/sp/yoshirotten/"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "hG7hyMuKi-o",
+    "location": "Ginza Sony Park",
+    "group": "Japan",
+    "description": "A staircase and its shadows at Ginza Sony Park.",
+    "coordinates": {
+      "latitude": 35.672134,
+      "longitude": 139.7632,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 80,
+      "source": "https://www.openstreetmap.org/way/39520708"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/39520708"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "mKIlMn2kfBE",
+    "location": "Akihabara, Tokyo",
+    "group": "Japan",
+    "description": "Taito Station’s red Space Invaders façade reflected in glass near Chūō-dōri, Akihabara.",
+    "coordinates": {
+      "latitude": 35.70024,
+      "longitude": 139.7721,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 130,
+      "source": "https://www.openstreetmap.org/way/217379772"
+    },
+    "reasoning": "The reflected arcade signage identifies Taito Station at 4-2-2 Sotokanda. The coordinate estimates the street area east of it; the reflecting façade and exact camera position are not fully established.",
+    "references": [
+      "https://www.openstreetmap.org/way/217379772",
+      "https://www.taito.co.jp/en/store/00001802/"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "JADejrsjRMk",
+    "location": "TOKYO NODE, Toranomon",
+    "group": "Japan",
+    "description": "Light and color in the YOSHIROTTEN exhibition at TOKYO NODE, Toranomon Hills Station Tower.",
+    "coordinates": {
+      "latitude": 35.667542,
+      "longitude": 139.746911,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 80,
+      "source": "https://www.openstreetmap.org/way/1158726591"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/1158726591",
+      "https://www.tokyonode.jp/sp/yoshirotten/"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "dj8n6WOaaDI",
+    "location": "Tokyu Plaza Harajuku Harakado",
+    "group": "Japan",
+    "description": "The faceted glass exterior of Tokyu Plaza Harajuku Harakado at the Jingūmae intersection.",
+    "coordinates": {
+      "latitude": 35.668305,
+      "longitude": 139.704694,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 100,
+      "source": "https://www.openstreetmap.org/way/1073294162"
+    },
+    "reasoning": "The photograph’s triangular blue glass modules match the official exterior photograph of Harakado, on the Omotesando/Meiji-dōri corner.",
+    "references": [
+      "https://www.openstreetmap.org/way/1073294162",
+      "https://www.gotokyo.org/en/spot/1877/index.html",
+      "https://www.gotokyo.org/cn/new-and-now/new-and-trending/240408/topics.html"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "YSvKBiqD0BI",
+    "location": "Aobadai, Tokyo",
+    "group": "Japan",
+    "description": "A street detail near Starbucks Reserve Roastery Tokyo in Aobadai, by the Meguro River.",
+    "coordinates": {
+      "latitude": 35.649152,
+      "longitude": 139.692722,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 900,
+      "source": "https://www.openstreetmap.org/way/621235316"
+    },
+    "reasoning": "The notes connect the stairs and crossing to a walk near the large Reserve Roastery. The roastery is the shared area anchor, not a verified building or crossing.",
+    "references": [
+      "https://www.openstreetmap.org/way/621235316",
+      "https://stories.starbucks.co.jp/stories/2021/roastery_store/"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "w97dAG4J64E",
+    "location": "Aobadai, Tokyo",
+    "group": "Japan",
+    "description": "A street detail near Starbucks Reserve Roastery Tokyo in Aobadai, by the Meguro River.",
+    "coordinates": {
+      "latitude": 35.649152,
+      "longitude": 139.692722,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 900,
+      "source": "https://www.openstreetmap.org/way/621235316"
+    },
+    "reasoning": "The notes connect the stairs and crossing to a walk near the large Reserve Roastery. The roastery is the shared area anchor, not a verified building or crossing.",
+    "references": [
+      "https://www.openstreetmap.org/way/621235316",
+      "https://stories.starbucks.co.jp/stories/2021/roastery_store/"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "-9GjH0HG-Cs",
+    "location": "Starbucks Reserve Roastery Tokyo",
+    "group": "Japan",
+    "description": "The Reserve sign outside Starbucks Reserve Roastery Tokyo, 2-19-23 Aobadai.",
+    "coordinates": {
+      "latitude": 35.649152,
+      "longitude": 139.692722,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 75,
+      "source": "https://www.openstreetmap.org/way/621235316"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/621235316",
+      "https://stories.starbucks.co.jp/stories/2021/roastery_store/"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "ZQGyPE4QwYw",
+    "location": "Euljiro, Seoul",
+    "group": "Seoul",
+    "description": "Neon signs in the alley around Euljiro Brewing on Supyo-ro, Seoul.",
+    "coordinates": {
+      "latitude": 37.565455,
+      "longitude": 126.99075,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 120,
+      "source": "https://www.openstreetmap.org/node/13851760915"
+    },
+    "reasoning": "The user identifies Euljiro Brewing and nearby Corner Shop; the mapped brewery anchors this compact alley sequence.",
+    "references": [
+      "https://www.openstreetmap.org/node/13851760915",
+      "https://english.visitseoul.net/area/Euljiro-Nogari-Alley/ENPf8bj59"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "i2pr-v-E5fQ",
+    "location": "Euljiro, Seoul",
+    "group": "Seoul",
+    "description": "Neon signs in the alley around Euljiro Brewing on Supyo-ro, Seoul.",
+    "coordinates": {
+      "latitude": 37.565455,
+      "longitude": 126.99075,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 120,
+      "source": "https://www.openstreetmap.org/node/13851760915"
+    },
+    "reasoning": "The user identifies Euljiro Brewing and nearby Corner Shop; the mapped brewery anchors this compact alley sequence.",
+    "references": [
+      "https://www.openstreetmap.org/node/13851760915",
+      "https://english.visitseoul.net/area/Euljiro-Nogari-Alley/ENPf8bj59"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "pFEzz0E76Ts",
+    "location": "Euljiro, Seoul",
+    "group": "Seoul",
+    "description": "Neon signs in the alley around Euljiro Brewing on Supyo-ro, Seoul.",
+    "coordinates": {
+      "latitude": 37.565455,
+      "longitude": 126.99075,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 120,
+      "source": "https://www.openstreetmap.org/node/13851760915"
+    },
+    "reasoning": "The user identifies Euljiro Brewing and nearby Corner Shop; the mapped brewery anchors this compact alley sequence.",
+    "references": [
+      "https://www.openstreetmap.org/node/13851760915",
+      "https://english.visitseoul.net/area/Euljiro-Nogari-Alley/ENPf8bj59"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "VPQv78i-0FA",
+    "location": "Euljiro, Seoul",
+    "group": "Seoul",
+    "description": "Neon signs in the alley around Euljiro Brewing on Supyo-ro, Seoul.",
+    "coordinates": {
+      "latitude": 37.565455,
+      "longitude": 126.99075,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 120,
+      "source": "https://www.openstreetmap.org/node/13851760915"
+    },
+    "reasoning": "The user identifies Euljiro Brewing and nearby Corner Shop; the mapped brewery anchors this compact alley sequence.",
+    "references": [
+      "https://www.openstreetmap.org/node/13851760915",
+      "https://english.visitseoul.net/area/Euljiro-Nogari-Alley/ENPf8bj59"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "pBfOXpGGQWc",
+    "location": "Euljiro, Seoul",
+    "group": "Seoul",
+    "description": "Neon signs in the alley around Euljiro Brewing on Supyo-ro, Seoul.",
+    "coordinates": {
+      "latitude": 37.565455,
+      "longitude": 126.99075,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 120,
+      "source": "https://www.openstreetmap.org/node/13851760915"
+    },
+    "reasoning": "The user identifies Euljiro Brewing and nearby Corner Shop; the mapped brewery anchors this compact alley sequence.",
+    "references": [
+      "https://www.openstreetmap.org/node/13851760915",
+      "https://english.visitseoul.net/area/Euljiro-Nogari-Alley/ENPf8bj59"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "pRTE4I5loYo",
+    "location": "Seoul, South Korea",
+    "group": "Seoul",
+    "description": "Painted temple eaves in Seoul, in a temple complex with extensive gardens.",
+    "coordinates": {
+      "latitude": 37.515558,
+      "longitude": 127.057311,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 12000,
+      "source": "https://www.openstreetmap.org/way/338284135"
+    },
+    "reasoning": "Bongeunsa is a candidate given the temple and extensive-grounds description. The cropped brackets and calligraphy do not securely distinguish it from other Seoul temples. Bongeunsa’s main hall is a provisional anchor, not a confirmed identification.",
+    "references": [
+      "https://www.openstreetmap.org/way/338284135",
+      "https://english.visitseoul.net/gangnamarea/Bongeunsa/ENP000411"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "w37r4w39eAI",
+    "location": "Corona Heights Park, San Francisco",
+    "group": "San Francisco",
+    "description": "Victorian houses seen from Corona Heights Park.",
+    "coordinates": {
+      "latitude": 37.764776,
+      "longitude": -122.439343,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 250,
+      "source": "https://www.openstreetmap.org/way/225182880"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/225182880"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summilux-M 50mm f/1.4",
+      "confidence": "medium",
+      "reasoning": "The original EXIF records 50mm. Summilux is selected from the user’s inventory and the explicitly tagged Summilux image in the same San Francisco sequence. The previous 90mm tag conflicts with EXIF, or the field was blank; Artisans 50mm remains an alternative if this sequence was also shot with that lens.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/leica-summilux-m-50-f14-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "MVUklscNVJY",
+    "location": "Castro Theatre, San Francisco",
+    "group": "San Francisco",
+    "description": "The Castro Theatre sign, photographed from the street near the theatre.",
+    "coordinates": {
+      "latitude": 37.761991,
+      "longitude": -122.43475,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 150,
+      "source": "https://www.openstreetmap.org/way/1206216224"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/1206216224"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summilux-M 50mm f/1.4",
+      "confidence": "medium",
+      "reasoning": "The original EXIF records 50mm. Summilux is selected from the user’s inventory and the explicitly tagged Summilux image in the same San Francisco sequence. The previous 90mm tag conflicts with EXIF, or the field was blank; Artisans 50mm remains an alternative if this sequence was also shot with that lens.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/leica-summilux-m-50-f14-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "IYVwii7yizA",
+    "location": "Waller & Webster, San Francisco",
+    "group": "San Francisco",
+    "description": "Near the intersection of Waller Street and Webster Street in San Francisco.",
+    "coordinates": {
+      "latitude": 37.771391,
+      "longitude": -122.428629,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 100,
+      "source": "https://www.openstreetmap.org/node/65328185"
+    },
+    "reasoning": "The note names both streets. The coordinate comes from their shared OpenStreetMap road node, with a neighborhood radius for the actual flower or building.",
+    "references": [
+      "https://www.openstreetmap.org/node/65328185"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summilux-M 50mm f/1.4",
+      "confidence": "medium",
+      "reasoning": "The original EXIF records 50mm. Summilux is selected from the user’s inventory and the explicitly tagged Summilux image in the same San Francisco sequence. The previous 90mm tag conflicts with EXIF, or the field was blank; Artisans 50mm remains an alternative if this sequence was also shot with that lens.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/leica-summilux-m-50-f14-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "4b95Xdv3pvk",
+    "location": "Waller & Scott, San Francisco",
+    "group": "San Francisco",
+    "description": "Near the intersection of Waller Street and Scott Street in San Francisco.",
+    "coordinates": {
+      "latitude": 37.770552,
+      "longitude": -122.435207,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 100,
+      "source": "https://www.openstreetmap.org/node/1126947954"
+    },
+    "reasoning": "The note names both streets. The coordinate comes from their shared OpenStreetMap road node, with a neighborhood radius for the actual flower or building.",
+    "references": [
+      "https://www.openstreetmap.org/node/1126947954"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summilux-M 50mm f/1.4",
+      "confidence": "medium",
+      "reasoning": "The original EXIF records 50mm. Summilux is selected from the user’s inventory and the explicitly tagged Summilux image in the same San Francisco sequence. The previous 90mm tag conflicts with EXIF, or the field was blank; Artisans 50mm remains an alternative if this sequence was also shot with that lens.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/leica-summilux-m-50-f14-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "O6PYsWaMtkg",
+    "location": "Café du Nord, San Francisco",
+    "group": "San Francisco",
+    "description": "The Café du Nord neon sign on Market Street.",
+    "coordinates": {
+      "latitude": 37.766718,
+      "longitude": -122.430545,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 60,
+      "source": "https://www.openstreetmap.org/way/121024973"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/121024973"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "OMMmHaESXXo",
+    "location": "Lookout, San Francisco",
+    "group": "San Francisco",
+    "description": "The Lookout sign at Market and 16th Streets.",
+    "coordinates": {
+      "latitude": 37.764369,
+      "longitude": -122.433311,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 70,
+      "source": "https://www.openstreetmap.org/node/1493721688"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/node/1493721688"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summicron-M 90mm f/2",
+      "confidence": "high",
+      "reasoning": "Summicron 90 is in the user’s inventory and matches the original 90mm EXIF. APO/ASPH generation is not asserted.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/apo-summicron-m-90mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "1mYGbaxpDtg",
+    "location": "Waller & Fillmore, San Francisco",
+    "group": "San Francisco",
+    "description": "Near the intersection of Waller Street and Fillmore Street in San Francisco.",
+    "coordinates": {
+      "latitude": 37.771181,
+      "longitude": -122.430273,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 100,
+      "source": "https://www.openstreetmap.org/node/65332198"
+    },
+    "reasoning": "The note names both streets. The coordinate comes from their shared OpenStreetMap road node, with a neighborhood radius for the actual flower or building.",
+    "references": [
+      "https://www.openstreetmap.org/node/65332198"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Summilux-M 50mm f/1.4",
+      "confidence": "high",
+      "reasoning": "The original EXIF records 50mm. Summilux is selected from the user’s inventory and the explicitly tagged Summilux image in the same San Francisco sequence.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/leica-summilux-m-50-f14-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "o7NPE7Lx9o8",
+    "location": "Buena Vista Park, San Francisco",
+    "group": "San Francisco",
+    "description": "Flowers in Buena Vista Park, San Francisco.",
+    "coordinates": {
+      "latitude": 37.768363,
+      "longitude": -122.441277,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 400,
+      "source": "https://www.openstreetmap.org/way/7459901"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/7459901"
+    ],
+    "equipment": {
+      "camera": "Leica M6",
+      "lens": "Summicron-M 35mm f/2",
+      "confidence": "high",
+      "reasoning": "User identifies Leica M6 and Summicron 35. The lens generation is unspecified. User camera identification takes precedence over imported metadata.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/summicron-m-35mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "aGSXzNGk1-g",
+    "location": "Buena Vista Park, San Francisco",
+    "group": "San Francisco",
+    "description": "Flowers in Buena Vista Park, San Francisco.",
+    "coordinates": {
+      "latitude": 37.768363,
+      "longitude": -122.441277,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 400,
+      "source": "https://www.openstreetmap.org/way/7459901"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/7459901"
+    ],
+    "equipment": {
+      "camera": "Leica M6",
+      "lens": "Summicron-M 35mm f/2",
+      "confidence": "high",
+      "reasoning": "User identifies Leica M6 and Summicron 35. The lens generation is unspecified. User camera identification takes precedence over imported metadata.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/summicron-m-35mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "SZxQq8DtlcQ",
+    "location": "Buena Vista Park, San Francisco",
+    "group": "San Francisco",
+    "description": "Flowers in Buena Vista Park, San Francisco.",
+    "coordinates": {
+      "latitude": 37.768363,
+      "longitude": -122.441277,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 400,
+      "source": "https://www.openstreetmap.org/way/7459901"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/7459901"
+    ],
+    "equipment": {
+      "camera": "Leica M6",
+      "lens": "Summicron-M 35mm f/2",
+      "confidence": "high",
+      "reasoning": "User identifies Leica M6 and Summicron 35. The lens generation is unspecified. User camera identification takes precedence over imported metadata.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/summicron-m-35mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "-66BKT5qDTk",
+    "location": "Golden Gate Park, San Francisco",
+    "group": "San Francisco",
+    "description": "Flowers near the eastern entrance to Golden Gate Park.",
+    "coordinates": {
+      "latitude": 37.7699,
+      "longitude": -122.4544,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 600,
+      "source": "https://www.openstreetmap.org/#map=18/37.7699/-122.4544"
+    },
+    "reasoning": "“The beginning” of the park is interpreted as its eastern Stanyan Street entrance, consistent with the Waller/Panhandle walk. The precise flower bed is unknown.",
+    "references": [
+      "https://www.openstreetmap.org/#map=18/37.7699/-122.4544"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Artisans 50mm",
+      "confidence": "medium",
+      "reasoning": "User confirms an Artisans 50mm lens. The notes do not distinguish 7Artisans from TTArtisan or establish maximum aperture; those details are deliberately not invented.",
+      "references": []
+    }
+  },
+  {
+    "id": "jTJCDvpx7qg",
+    "location": "Panhandle, San Francisco",
+    "group": "San Francisco",
+    "description": "Flowers in the central part of the Panhandle, San Francisco.",
+    "coordinates": {
+      "latitude": 37.772403,
+      "longitude": -122.446959,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 350,
+      "source": "https://www.openstreetmap.org/way/16751151"
+    },
+    "reasoning": "The photographer identified the place in the catalog; the coordinates use its mapped location.",
+    "references": [
+      "https://www.openstreetmap.org/way/16751151"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Artisans 50mm",
+      "confidence": "medium",
+      "reasoning": "User confirms an Artisans 50mm lens. The notes do not distinguish 7Artisans from TTArtisan or establish maximum aperture; those details are deliberately not invented.",
+      "references": []
+    }
+  },
+  {
+    "id": "jx01AsSAsoM",
+    "location": "Waller & Fillmore, San Francisco",
+    "group": "San Francisco",
+    "description": "Near the intersection of Waller Street and Fillmore Street in San Francisco.",
+    "coordinates": {
+      "latitude": 37.771181,
+      "longitude": -122.430273,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 100,
+      "source": "https://www.openstreetmap.org/node/65332198"
+    },
+    "reasoning": "The note names both streets. The coordinate comes from their shared OpenStreetMap road node, with a neighborhood radius for the actual flower or building.",
+    "references": [
+      "https://www.openstreetmap.org/node/65332198"
+    ],
+    "equipment": {
+      "camera": "Leica M11",
+      "lens": "Artisans 50mm",
+      "confidence": "medium",
+      "reasoning": "User confirms an Artisans 50mm lens. The notes do not distinguish 7Artisans from TTArtisan or establish maximum aperture; those details are deliberately not invented.",
+      "references": []
+    }
+  },
+  {
+    "id": "jhweC1etvLo",
+    "location": "Waller & Webster, San Francisco",
+    "group": "San Francisco",
+    "description": "Near the intersection of Waller Street and Webster Street in San Francisco.",
+    "coordinates": {
+      "latitude": 37.771391,
+      "longitude": -122.428629,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 100,
+      "source": "https://www.openstreetmap.org/node/65328185"
+    },
+    "reasoning": "The note names both streets. The coordinate comes from their shared OpenStreetMap road node, with a neighborhood radius for the actual flower or building.",
+    "references": [
+      "https://www.openstreetmap.org/node/65328185"
+    ],
+    "equipment": {
+      "camera": "Leica M6",
+      "lens": "Summicron-M 35mm f/2",
+      "confidence": "high",
+      "reasoning": "User identifies Leica M6 and Summicron 35. The lens generation is unspecified. User camera identification takes precedence over imported metadata.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/summicron-m-35mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "htH81HoV_fk",
+    "location": "Waller & Buchanan, San Francisco",
+    "group": "San Francisco",
+    "description": "Near the intersection of Waller Street and Buchanan Street in San Francisco.",
+    "coordinates": {
+      "latitude": 37.7716,
+      "longitude": -122.426986,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 100,
+      "source": "https://www.openstreetmap.org/node/65292687"
+    },
+    "reasoning": "The note names both streets. The coordinate comes from their shared OpenStreetMap road node, with a neighborhood radius for the actual flower or building.",
+    "references": [
+      "https://www.openstreetmap.org/node/65292687"
+    ],
+    "equipment": {
+      "camera": "Leica M6",
+      "lens": "Summicron-M 35mm f/2",
+      "confidence": "high",
+      "reasoning": "User identifies Leica M6 and Summicron 35. The lens generation is unspecified. User camera identification takes precedence over imported metadata.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/summicron-m-35mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "WFkc9RbT9qU",
+    "location": "Waller & Fillmore, San Francisco",
+    "group": "San Francisco",
+    "description": "Near the intersection of Waller Street and Fillmore Street in San Francisco.",
+    "coordinates": {
+      "latitude": 37.771181,
+      "longitude": -122.430273,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 100,
+      "source": "https://www.openstreetmap.org/node/65332198"
+    },
+    "reasoning": "The note names both streets. The coordinate comes from their shared OpenStreetMap road node, with a neighborhood radius for the actual flower or building.",
+    "references": [
+      "https://www.openstreetmap.org/node/65332198"
+    ],
+    "equipment": {
+      "camera": "Leica M6",
+      "lens": "Summicron-M 35mm f/2",
+      "confidence": "high",
+      "reasoning": "User identifies Leica M6 and Summicron 35. The lens generation is unspecified. User camera identification takes precedence over imported metadata.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/summicron-m-35mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "K5fuxF09nyk",
+    "location": "Waller & Steiner, San Francisco",
+    "group": "San Francisco",
+    "description": "Near the intersection of Waller Street and Steiner Street in San Francisco.",
+    "coordinates": {
+      "latitude": 37.770971,
+      "longitude": -122.431921,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 100,
+      "source": "https://www.openstreetmap.org/node/65332200"
+    },
+    "reasoning": "The note names both streets. The coordinate comes from their shared OpenStreetMap road node, with a neighborhood radius for the actual flower or building.",
+    "references": [
+      "https://www.openstreetmap.org/node/65332200"
+    ],
+    "equipment": {
+      "camera": "Leica M6",
+      "lens": "Summicron-M 35mm f/2",
+      "confidence": "high",
+      "reasoning": "User identifies Leica M6 and Summicron 35. The lens generation is unspecified. User camera identification takes precedence over imported metadata.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/summicron-m-35mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "xIQvS40xymE",
+    "location": "Waller & Pierce, San Francisco",
+    "group": "San Francisco",
+    "description": "Near the intersection of Waller Street and Pierce Street in San Francisco.",
+    "coordinates": {
+      "latitude": 37.770762,
+      "longitude": -122.433563,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 100,
+      "source": "https://www.openstreetmap.org/node/65332205"
+    },
+    "reasoning": "The note names both streets. The coordinate comes from their shared OpenStreetMap road node, with a neighborhood radius for the actual flower or building.",
+    "references": [
+      "https://www.openstreetmap.org/node/65332205"
+    ],
+    "equipment": {
+      "camera": "Leica M6",
+      "lens": "Summicron-M 35mm f/2",
+      "confidence": "high",
+      "reasoning": "User identifies Leica M6 and Summicron 35. The lens generation is unspecified. User camera identification takes precedence over imported metadata.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/summicron-m-35mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "aCTuJ7vDrVo",
+    "location": "Waller & Steiner, San Francisco",
+    "group": "San Francisco",
+    "description": "Near the intersection of Waller Street and Steiner Street in San Francisco.",
+    "coordinates": {
+      "latitude": 37.770971,
+      "longitude": -122.431921,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 100,
+      "source": "https://www.openstreetmap.org/node/65332200"
+    },
+    "reasoning": "The note names both streets. The coordinate comes from their shared OpenStreetMap road node, with a neighborhood radius for the actual flower or building.",
+    "references": [
+      "https://www.openstreetmap.org/node/65332200"
+    ],
+    "equipment": {
+      "camera": "Leica M6",
+      "lens": "Summicron-M 35mm f/2",
+      "confidence": "high",
+      "reasoning": "User identifies Leica M6 and Summicron 35. The lens generation is unspecified. User camera identification takes precedence over imported metadata.",
+      "references": [
+        "https://leica-camera.com/en-int/photography/lenses/m/summicron-m-35mm-f2-asph-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "vt1NYEAs-J4",
+    "location": "Passage, Yucca Valley",
+    "group": "Joshua Tree",
+    "description": "At Passage, a desert house in the Yucca Valley area near Joshua Tree.",
+    "coordinates": {
+      "latitude": 34.178837,
+      "longitude": -116.359256,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 250,
+      "source": "https://aboveandbeyondjt.directstays.com/property/passage-a-journey-from-desert-to-self"
+    },
+    "reasoning": "The operator’s page identifies Passage and publishes these map coordinates with a 250 m location circle. This is the listing’s approximate location, not recovered capture GPS.",
+    "references": [
+      "https://aboveandbeyondjt.directstays.com/property/passage-a-journey-from-desert-to-self"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "TiVsfjisiT8",
+    "location": "Passage, Yucca Valley",
+    "group": "Joshua Tree",
+    "description": "At Passage, a desert house in the Yucca Valley area near Joshua Tree.",
+    "coordinates": {
+      "latitude": 34.178837,
+      "longitude": -116.359256,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 250,
+      "source": "https://aboveandbeyondjt.directstays.com/property/passage-a-journey-from-desert-to-self"
+    },
+    "reasoning": "The operator’s page identifies Passage and publishes these map coordinates with a 250 m location circle. This is the listing’s approximate location, not recovered capture GPS.",
+    "references": [
+      "https://aboveandbeyondjt.directstays.com/property/passage-a-journey-from-desert-to-self"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "hXj5yEL_6Ek",
+    "location": "Khwai River, Botswana",
+    "group": "Botswana",
+    "description": "Along the Khwai River on the northeastern edge of the Okavango Delta.",
+    "coordinates": {
+      "latitude": -19.169891,
+      "longitude": 23.702182,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 15000,
+      "source": "https://www.openstreetmap.org/relation/18528894"
+    },
+    "reasoning": "The notes name the Khwai River and Ngamiland East. The river feature anchors the area without claiming a particular camp or track.",
+    "references": [
+      "https://www.openstreetmap.org/relation/18528894",
+      "https://www.botswanatourism.co.bw/sites/default/files/2025-08/Accomodation%20Directory%202024%20-%202025.pdf"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "ndzQzUPMWfQ",
+    "location": "Khwai River, Botswana",
+    "group": "Botswana",
+    "description": "Along the Khwai River on the northeastern edge of the Okavango Delta.",
+    "coordinates": {
+      "latitude": -19.169891,
+      "longitude": 23.702182,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 15000,
+      "source": "https://www.openstreetmap.org/relation/18528894"
+    },
+    "reasoning": "The notes name the Khwai River and Ngamiland East. The river feature anchors the area without claiming a particular camp or track.",
+    "references": [
+      "https://www.openstreetmap.org/relation/18528894",
+      "https://www.botswanatourism.co.bw/sites/default/files/2025-08/Accomodation%20Directory%202024%20-%202025.pdf"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "TYWMP-fm4ws",
+    "location": "Napa Valley, California",
+    "group": "Napa Valley",
+    "description": "Sky, foliage, and distant hills from a stay in Napa Valley.",
+    "coordinates": {
+      "latitude": 38.461681,
+      "longitude": -122.3142,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 40000,
+      "source": "https://www.openstreetmap.org/relation/5261894"
+    },
+    "reasoning": "All four notes refer to the same unspecified Napa Valley location. The valley’s mapped regional anchor is used consistently; no town, winery, or property can be identified.",
+    "references": [
+      "https://www.openstreetmap.org/relation/5261894"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "o8_yw5Mt6yk",
+    "location": "Napa Valley, California",
+    "group": "Napa Valley",
+    "description": "Sky, foliage, and distant hills from a stay in Napa Valley.",
+    "coordinates": {
+      "latitude": 38.461681,
+      "longitude": -122.3142,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 40000,
+      "source": "https://www.openstreetmap.org/relation/5261894"
+    },
+    "reasoning": "All four notes refer to the same unspecified Napa Valley location. The valley’s mapped regional anchor is used consistently; no town, winery, or property can be identified.",
+    "references": [
+      "https://www.openstreetmap.org/relation/5261894"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "NYAS6N1IrCs",
+    "location": "Napa Valley, California",
+    "group": "Napa Valley",
+    "description": "Sky, foliage, and distant hills from a stay in Napa Valley.",
+    "coordinates": {
+      "latitude": 38.461681,
+      "longitude": -122.3142,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 40000,
+      "source": "https://www.openstreetmap.org/relation/5261894"
+    },
+    "reasoning": "All four notes refer to the same unspecified Napa Valley location. The valley’s mapped regional anchor is used consistently; no town, winery, or property can be identified.",
+    "references": [
+      "https://www.openstreetmap.org/relation/5261894"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "nGvEXbpLvuc",
+    "location": "Napa Valley, California",
+    "group": "Napa Valley",
+    "description": "Sky, foliage, and distant hills from a stay in Napa Valley.",
+    "coordinates": {
+      "latitude": 38.461681,
+      "longitude": -122.3142,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 40000,
+      "source": "https://www.openstreetmap.org/relation/5261894"
+    },
+    "reasoning": "All four notes refer to the same unspecified Napa Valley location. The valley’s mapped regional anchor is used consistently; no town, winery, or property can be identified.",
+    "references": [
+      "https://www.openstreetmap.org/relation/5261894"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "TCxvfjhTGaw",
+    "location": "Chobe National Park, Botswana",
+    "group": "Botswana",
+    "description": "Wildlife in Chobe National Park.",
+    "coordinates": {
+      "latitude": -18.552571,
+      "longitude": 24.399607,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 110000,
+      "source": "https://www.openstreetmap.org/relation/3618382"
+    },
+    "reasoning": "The park is confirmed by the photographer; no sector or camp is given. Both images use the park-area anchor instead of invented animal locations.",
+    "references": [
+      "https://www.openstreetmap.org/relation/3618382",
+      "https://botswanatourism.co.bw/index.php/explore/chobe-national-park"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "H3lGD6KyjxU",
+    "location": "Chobe National Park, Botswana",
+    "group": "Botswana",
+    "description": "Wildlife in Chobe National Park.",
+    "coordinates": {
+      "latitude": -18.552571,
+      "longitude": 24.399607,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 110000,
+      "source": "https://www.openstreetmap.org/relation/3618382"
+    },
+    "reasoning": "The park is confirmed by the photographer; no sector or camp is given. Both images use the park-area anchor instead of invented animal locations.",
+    "references": [
+      "https://www.openstreetmap.org/relation/3618382",
+      "https://botswanatourism.co.bw/index.php/explore/chobe-national-park"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "S5Y4Z3y-sb0",
+    "location": "Moremi Game Reserve, Botswana",
+    "group": "Botswana",
+    "description": "Trees and open savanna in Moremi Game Reserve.",
+    "coordinates": {
+      "latitude": -19.294581,
+      "longitude": 23.293889,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 65000,
+      "source": "https://www.openstreetmap.org/relation/13979637"
+    },
+    "reasoning": "The reserve is identified in the notes, but the individual sunrise and sunset locations are not. Coordinates represent the reserve.",
+    "references": [
+      "https://www.openstreetmap.org/relation/13979637"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "UGwm5OI5uqw",
+    "location": "Moremi Game Reserve, Botswana",
+    "group": "Botswana",
+    "description": "Trees and open savanna in Moremi Game Reserve.",
+    "coordinates": {
+      "latitude": -19.294581,
+      "longitude": 23.293889,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 65000,
+      "source": "https://www.openstreetmap.org/relation/13979637"
+    },
+    "reasoning": "The reserve is identified in the notes, but the individual sunrise and sunset locations are not. Coordinates represent the reserve.",
+    "references": [
+      "https://www.openstreetmap.org/relation/13979637"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "O0_lrhiIe6Y",
+    "location": "Moremi Game Reserve, Botswana",
+    "group": "Botswana",
+    "description": "Trees and open savanna in Moremi Game Reserve.",
+    "coordinates": {
+      "latitude": -19.294581,
+      "longitude": 23.293889,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 65000,
+      "source": "https://www.openstreetmap.org/relation/13979637"
+    },
+    "reasoning": "The reserve is identified in the notes, but the individual sunrise and sunset locations are not. Coordinates represent the reserve.",
+    "references": [
+      "https://www.openstreetmap.org/relation/13979637"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "4pXcVx_9YTU",
+    "location": "Victoria Falls",
+    "group": "Victoria Falls",
+    "description": "A rainbow in the spray above the rainforest at Victoria Falls.",
+    "coordinates": {
+      "latitude": -17.9253,
+      "longitude": 25.8521,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 2000,
+      "source": "https://www.zimparks.org.zw/victoria-falls-national-park/"
+    },
+    "reasoning": "The waterfall is confirmed by the photographer. Rainforest and spray suggest the Zimbabwe-side viewing area; the side and exact viewpoint remain inferred.",
+    "references": [
+      "https://www.zimparks.org.zw/victoria-falls-national-park/"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "9p31cxdss4E",
+    "location": "Chobe region, Botswana",
+    "group": "Botswana",
+    "description": "Rain during the journey toward Chobe National Park.",
+    "coordinates": {
+      "latitude": -18.552571,
+      "longitude": 24.399607,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 200000,
+      "source": "https://www.openstreetmap.org/relation/3618382"
+    },
+    "reasoning": "The only spatial clue is “before Chobe.” The park is used as a broad destination-region anchor. There is insufficient evidence for a specific road, camp, or side of the park.",
+    "references": [
+      "https://www.openstreetmap.org/relation/3618382"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "yIgIr4EHJmA",
+    "location": "Passage, Yucca Valley",
+    "group": "Joshua Tree",
+    "description": "At Passage, a desert house in the Yucca Valley area near Joshua Tree.",
+    "coordinates": {
+      "latitude": 34.178837,
+      "longitude": -116.359256,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 250,
+      "source": "https://aboveandbeyondjt.directstays.com/property/passage-a-journey-from-desert-to-self"
+    },
+    "reasoning": "The operator’s page identifies Passage and publishes these map coordinates with a 250 m location circle. This is the listing’s approximate location, not recovered capture GPS.",
+    "references": [
+      "https://aboveandbeyondjt.directstays.com/property/passage-a-journey-from-desert-to-self"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "8Ad0nXl4aRE",
+    "location": "Joshua Tree National Park",
+    "group": "Joshua Tree",
+    "description": "Joshua trees in the western part of Joshua Tree National Park.",
+    "coordinates": {
+      "latitude": 34.015064,
+      "longitude": -116.163238,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 25000,
+      "source": "https://www.openstreetmap.org/node/2615736822"
+    },
+    "reasoning": "The images show Joshua-tree woodland. The western high-desert / Hidden Valley area is a representative habitat anchor, rather than the Colorado Desert park centroid; the individual trees cannot be located.",
+    "references": [
+      "https://www.openstreetmap.org/node/2615736822",
+      "https://www.nps.gov/places/intersection-rock.htm"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "BflaBWMj_VQ",
+    "location": "Cholla Cactus Garden, Joshua Tree",
+    "group": "Joshua Tree",
+    "description": "Teddy-bear cholla and cactus skeletons at Cholla Cactus Garden in Joshua Tree National Park.",
+    "coordinates": {
+      "latitude": 33.925235,
+      "longitude": -115.928954,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 350,
+      "source": "https://www.openstreetmap.org/node/2320938820"
+    },
+    "reasoning": "The photographer describes the distinctive cactus area; the visible dense cholla habitat matches the named garden.",
+    "references": [
+      "https://www.openstreetmap.org/node/2320938820",
+      "https://www.nps.gov/places/cholla-cactus-cholla-cactus-garden.htm"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "zpOk7fO3i1I",
+    "location": "Cholla Cactus Garden, Joshua Tree",
+    "group": "Joshua Tree",
+    "description": "Teddy-bear cholla and cactus skeletons at Cholla Cactus Garden in Joshua Tree National Park.",
+    "coordinates": {
+      "latitude": 33.925235,
+      "longitude": -115.928954,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 350,
+      "source": "https://www.openstreetmap.org/node/2320938820"
+    },
+    "reasoning": "The photographer describes the distinctive cactus area; the visible dense cholla habitat matches the named garden.",
+    "references": [
+      "https://www.openstreetmap.org/node/2320938820",
+      "https://www.nps.gov/places/cholla-cactus-cholla-cactus-garden.htm"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "Qu7xhsqWohM",
+    "location": "Cholla Cactus Garden, Joshua Tree",
+    "group": "Joshua Tree",
+    "description": "Teddy-bear cholla and cactus skeletons at Cholla Cactus Garden in Joshua Tree National Park.",
+    "coordinates": {
+      "latitude": 33.925235,
+      "longitude": -115.928954,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 350,
+      "source": "https://www.openstreetmap.org/node/2320938820"
+    },
+    "reasoning": "The photographer describes the distinctive cactus area; the visible dense cholla habitat matches the named garden.",
+    "references": [
+      "https://www.openstreetmap.org/node/2320938820",
+      "https://www.nps.gov/places/cholla-cactus-cholla-cactus-garden.htm"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "zaDt3Nzv4-k",
+    "location": "Cholla Cactus Garden, Joshua Tree",
+    "group": "Joshua Tree",
+    "description": "Teddy-bear cholla and cactus skeletons at Cholla Cactus Garden in Joshua Tree National Park.",
+    "coordinates": {
+      "latitude": 33.925235,
+      "longitude": -115.928954,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 350,
+      "source": "https://www.openstreetmap.org/node/2320938820"
+    },
+    "reasoning": "The photographer describes the distinctive cactus area; the visible dense cholla habitat matches the named garden.",
+    "references": [
+      "https://www.openstreetmap.org/node/2320938820",
+      "https://www.nps.gov/places/cholla-cactus-cholla-cactus-garden.htm"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "eNpXPdt0pPg",
+    "location": "Intersection Rock, Joshua Tree",
+    "group": "Joshua Tree",
+    "description": "Climbers on a granite formation near Hidden Valley, likely Intersection Rock.",
+    "coordinates": {
+      "latitude": 34.015064,
+      "longitude": -116.163238,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 3000,
+      "source": "https://www.openstreetmap.org/node/2615736822"
+    },
+    "reasoning": "The western park-entry clue, climbers, and freestanding granite form suggest the Hidden Valley / Intersection Rock area. The exact face is an inference.",
+    "references": [
+      "https://www.openstreetmap.org/node/2615736822",
+      "https://www.nps.gov/places/intersection-rock.htm"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "FsaLUBA1Whc",
+    "location": "Passage, Yucca Valley",
+    "group": "Joshua Tree",
+    "description": "At Passage, a desert house in the Yucca Valley area near Joshua Tree.",
+    "coordinates": {
+      "latitude": 34.178837,
+      "longitude": -116.359256,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 250,
+      "source": "https://aboveandbeyondjt.directstays.com/property/passage-a-journey-from-desert-to-self"
+    },
+    "reasoning": "The operator’s page identifies Passage and publishes these map coordinates with a 250 m location circle. This is the listing’s approximate location, not recovered capture GPS.",
+    "references": [
+      "https://aboveandbeyondjt.directstays.com/property/passage-a-journey-from-desert-to-self"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "6IKrjQ-MGyY",
+    "location": "Joshua Tree National Park",
+    "group": "Joshua Tree",
+    "description": "Joshua trees in the western part of Joshua Tree National Park.",
+    "coordinates": {
+      "latitude": 34.015064,
+      "longitude": -116.163238,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 25000,
+      "source": "https://www.openstreetmap.org/node/2615736822"
+    },
+    "reasoning": "The images show Joshua-tree woodland. The western high-desert / Hidden Valley area is a representative habitat anchor, rather than the Colorado Desert park centroid; the individual trees cannot be located.",
+    "references": [
+      "https://www.openstreetmap.org/node/2615736822",
+      "https://www.nps.gov/places/intersection-rock.htm"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "tV1Fk0D7Aos",
+    "location": "Passage, Yucca Valley",
+    "group": "Joshua Tree",
+    "description": "At Passage, a desert house in the Yucca Valley area near Joshua Tree.",
+    "coordinates": {
+      "latitude": 34.178837,
+      "longitude": -116.359256,
+      "method": "researched-place-estimate",
+      "confidence": "medium",
+      "uncertaintyMeters": 250,
+      "source": "https://aboveandbeyondjt.directstays.com/property/passage-a-journey-from-desert-to-self"
+    },
+    "reasoning": "The operator’s page identifies Passage and publishes these map coordinates with a 250 m location circle. This is the listing’s approximate location, not recovered capture GPS.",
+    "references": [
+      "https://aboveandbeyondjt.directstays.com/property/passage-a-journey-from-desert-to-self"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "v7sshGNGxJA",
+    "location": "Cholla Cactus Garden, Joshua Tree",
+    "group": "Joshua Tree",
+    "description": "Teddy-bear cholla and cactus skeletons at Cholla Cactus Garden in Joshua Tree National Park.",
+    "coordinates": {
+      "latitude": 33.925235,
+      "longitude": -115.928954,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 350,
+      "source": "https://www.openstreetmap.org/node/2320938820"
+    },
+    "reasoning": "The photographer describes the distinctive cactus area; the visible dense cholla habitat matches the named garden.",
+    "references": [
+      "https://www.openstreetmap.org/node/2320938820",
+      "https://www.nps.gov/places/cholla-cactus-cholla-cactus-garden.htm"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "3PSA78zpuaQ",
+    "location": "Joshua Tree National Park",
+    "group": "Joshua Tree",
+    "description": "Joshua trees in the western part of Joshua Tree National Park.",
+    "coordinates": {
+      "latitude": 34.015064,
+      "longitude": -116.163238,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 25000,
+      "source": "https://www.openstreetmap.org/node/2615736822"
+    },
+    "reasoning": "The images show Joshua-tree woodland. The western high-desert / Hidden Valley area is a representative habitat anchor, rather than the Colorado Desert park centroid; the individual trees cannot be located.",
+    "references": [
+      "https://www.openstreetmap.org/node/2615736822",
+      "https://www.nps.gov/places/intersection-rock.htm"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "4bYc3pH6BZA",
+    "location": "Cholla Cactus Garden, Joshua Tree",
+    "group": "Joshua Tree",
+    "description": "Teddy-bear cholla and cactus skeletons at Cholla Cactus Garden in Joshua Tree National Park.",
+    "coordinates": {
+      "latitude": 33.925235,
+      "longitude": -115.928954,
+      "method": "researched-place-estimate",
+      "confidence": "high",
+      "uncertaintyMeters": 350,
+      "source": "https://www.openstreetmap.org/node/2320938820"
+    },
+    "reasoning": "The photographer describes the distinctive cactus area; the visible dense cholla habitat matches the named garden.",
+    "references": [
+      "https://www.openstreetmap.org/node/2320938820",
+      "https://www.nps.gov/places/cholla-cactus-cholla-cactus-garden.htm"
+    ],
+    "equipment": {
+      "camera": "Leica Q3 43",
+      "lens": "APO-Summicron 43mm f/2 ASPH.",
+      "confidence": "high",
+      "reasoning": "Fixed lens of the Q3 43; confirmed by the user’s 43mm notes and by EXIF where present. The two abbreviated Q3 camera labels are normalized to Q3 43.",
+      "references": [
+        "https://leica-camera.com/en-US/photography/cameras/q/q3-43-black/technical-specification"
+      ]
+    }
+  },
+  {
+    "id": "5Eb8bWw7Z_k",
+    "location": "Southern Formentera",
+    "group": "Formentera",
+    "description": "Layered coastal cliffs in the southern part of Formentera.",
+    "coordinates": {
+      "latitude": 38.692705,
+      "longitude": 1.380819,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 10000,
+      "source": "https://www.openstreetmap.org/node/1751163576"
+    },
+    "reasoning": "The photographer recalls the southern, hilly part of the island. Punta Rasa’s red layered cliffs fit that description, but similar formations occur around the island; this remains a regional inference.",
+    "references": [
+      "https://www.openstreetmap.org/node/1751163576",
+      "https://www.formentera.es/en/explore/green-routes/es-cap-punta-rasa"
+    ],
+    "equipment": {
+      "camera": "Sony α7 II",
+      "lens": "Zeiss Sonnar T* FE 55mm f/1.8 ZA",
+      "confidence": "medium",
+      "reasoning": "ILCE-7M2 is Sony α7 II. The user specifies Zeiss and original EXIF records 55mm, strongly matching Sony’s SEL55F18Z. Exact lens model is inferred, not read from EXIF.",
+      "references": [
+        "https://www.sony.jp/ichigan/products/SEL55F18Z/spec.html"
+      ]
+    }
+  },
+  {
+    "id": "8SSMSUWra7Q",
+    "location": "Southern Formentera",
+    "group": "Formentera",
+    "description": "Layered coastal cliffs in the southern part of Formentera.",
+    "coordinates": {
+      "latitude": 38.692705,
+      "longitude": 1.380819,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 10000,
+      "source": "https://www.openstreetmap.org/node/1751163576"
+    },
+    "reasoning": "The photographer recalls the southern, hilly part of the island. Punta Rasa’s red layered cliffs fit that description, but similar formations occur around the island; this remains a regional inference.",
+    "references": [
+      "https://www.openstreetmap.org/node/1751163576",
+      "https://www.formentera.es/en/explore/green-routes/es-cap-punta-rasa"
+    ],
+    "equipment": {
+      "camera": "Sony α7 II",
+      "lens": "Zeiss Sonnar T* FE 55mm f/1.8 ZA",
+      "confidence": "medium",
+      "reasoning": "ILCE-7M2 is Sony α7 II. The user specifies Zeiss and original EXIF records 55mm, strongly matching Sony’s SEL55F18Z. Exact lens model is inferred, not read from EXIF.",
+      "references": [
+        "https://www.sony.jp/ichigan/products/SEL55F18Z/spec.html"
+      ]
+    }
+  },
+  {
+    "id": "jxNuQe_69lA",
+    "location": "Southern Formentera",
+    "group": "Formentera",
+    "description": "Layered coastal cliffs in the southern part of Formentera.",
+    "coordinates": {
+      "latitude": 38.692705,
+      "longitude": 1.380819,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 10000,
+      "source": "https://www.openstreetmap.org/node/1751163576"
+    },
+    "reasoning": "The photographer recalls the southern, hilly part of the island. Punta Rasa’s red layered cliffs fit that description, but similar formations occur around the island; this remains a regional inference.",
+    "references": [
+      "https://www.openstreetmap.org/node/1751163576",
+      "https://www.formentera.es/en/explore/green-routes/es-cap-punta-rasa"
+    ],
+    "equipment": {
+      "camera": "Sony α7 II",
+      "lens": "Zeiss Sonnar T* FE 55mm f/1.8 ZA",
+      "confidence": "medium",
+      "reasoning": "ILCE-7M2 is Sony α7 II. The user specifies Zeiss and original EXIF records 55mm, strongly matching Sony’s SEL55F18Z. Exact lens model is inferred, not read from EXIF.",
+      "references": [
+        "https://www.sony.jp/ichigan/products/SEL55F18Z/spec.html"
+      ]
+    }
+  },
+  {
+    "id": "-2cVn7ohD1k",
+    "location": "Northern Formentera",
+    "group": "Formentera",
+    "description": "A sandy cove and rocks along Formentera’s northern coast.",
+    "coordinates": {
+      "latitude": 38.752,
+      "longitude": 1.436,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 7000,
+      "source": "https://www.formentera.es/explorar/playas/ses-illetes/"
+    },
+    "reasoning": "The note identifies the north of the island. The sand, rocks, and shallow turquoise water are compatible with the Ses Illetes coast, used as a provisional regional anchor; the precise cove is unverified.",
+    "references": [
+      "https://www.formentera.es/explorar/playas/ses-illetes/"
+    ],
+    "equipment": {
+      "camera": "Sony α7 II",
+      "lens": "Zeiss Sonnar T* FE 55mm f/1.8 ZA",
+      "confidence": "medium",
+      "reasoning": "ILCE-7M2 is Sony α7 II. The user specifies Zeiss and original EXIF records 55mm, strongly matching Sony’s SEL55F18Z. Exact lens model is inferred, not read from EXIF.",
+      "references": [
+        "https://www.sony.jp/ichigan/products/SEL55F18Z/spec.html"
+      ]
+    }
+  },
+  {
+    "id": "Z-Lq5hwUC1s",
+    "location": "Southern Formentera",
+    "group": "Formentera",
+    "description": "Layered coastal cliffs in the southern part of Formentera.",
+    "coordinates": {
+      "latitude": 38.692705,
+      "longitude": 1.380819,
+      "method": "researched-place-estimate",
+      "confidence": "low",
+      "uncertaintyMeters": 10000,
+      "source": "https://www.openstreetmap.org/node/1751163576"
+    },
+    "reasoning": "The photographer recalls the southern, hilly part of the island. Punta Rasa’s red layered cliffs fit that description, but similar formations occur around the island; this remains a regional inference.",
+    "references": [
+      "https://www.openstreetmap.org/node/1751163576",
+      "https://www.formentera.es/en/explore/green-routes/es-cap-punta-rasa"
+    ],
+    "equipment": {
+      "camera": "Sony α7 II",
+      "lens": "Zeiss Sonnar T* FE 55mm f/1.8 ZA",
+      "confidence": "medium",
+      "reasoning": "ILCE-7M2 is Sony α7 II. The user specifies Zeiss and original EXIF records 55mm, strongly matching Sony’s SEL55F18Z. Exact lens model is inferred, not read from EXIF.",
+      "references": [
+        "https://www.sony.jp/ichigan/products/SEL55F18Z/spec.html"
+      ]
+    }
+  }
+]

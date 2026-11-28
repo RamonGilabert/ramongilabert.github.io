@@ -1,24 +1,55 @@
-# Portfolio 2017
+# Ramon Gilabert
 
-This is the second release for my portfolio, after a lot of thinking, I came out with something new, bigger and hopefully better. Something where I can show my work, where I can explain my process, where I can be creative within a self created template.
+A static portfolio and photography gallery built with HTML, CSS, and JavaScript.
+Includes 94 photographs, responsive local images, Graphik, and numbered photo URLs.
+No dependency installation or build step is needed.
 
-To run the portfolio locally, just follow the following steps.
+## Local preview
 
-1. Go to the `source` folder.
-2. Run `npm install`.
-3. Run `gulp watch`.
+Double-click `Launch-Preview.command` in Finder, or run from this folder:
 
-The command `gulp watch` will build the Mustache and Stylus files and put them in the `public` folder. Statically, you can go and open the `index.html` file.
+```sh
+python3 tools/serve.py --port 8080
+```
 
-If you want to see it live, just tap [here](http://gilabert.design).
+- Homepage: <http://127.0.0.1:8080/>
+- Photography: <http://127.0.0.1:8080/fotografia/>
+- Metadata editor: <http://127.0.0.1:8080/catalog/>
 
-## Add projects
+The server binds only to this computer. The editor saves changes to
+`public/fotografia/photos.json` and keeps backups in `.catalog-backups/`.
+Keep the Terminal window open while reviewing; press Control-C to stop.
 
-To add a project:
+## Files
 
-1. Add it to the `gilabert.json` file under `projects`.
-2. Fix the grid with the new project, that is, fix spacing and height.
-  - In `myself.styl` add the order that you want it to appear.
-  - In the `inner` class add the new height.
-  - Fix the margins for the other pieces.
-3. Build the detail page.
+- `public/` contains the website and its required assets.
+- `tools/` contains the local catalog, server, route generator, and tests.
+- `docs/location-evidence.json` preserves the photo-location research.
+- `FOTOGRAFIA.md` documents the gallery, controls, and content workflow.
+- `HANDOFF.md` records the accepted behavior and deployment requirements.
+
+## Checks
+
+```sh
+node tools/test_fotografia_motion.mjs
+node tools/test_fotografia_layout.mjs
+node tools/test_fotografia_links.mjs
+node tools/test_page_transitions.mjs
+node tools/test_photographic.mjs
+python3 -m unittest discover -s tools -p 'test_catalog.py'
+python3 tools/generate_photo_routes.py --check
+git diff --check
+```
+
+After changing the gallery template or adding photographs, run
+`python3 tools/generate_photo_routes.py` to update the numbered pages.
+
+## Publication
+
+Publish the **contents of `public/` as the web root**. Keep `tools/`, `docs/`,
+Git metadata, backups, and handoff documents outside the published artifact.
+The `Publish portfolio` GitHub Actions workflow publishes `public/` after a push
+to `master`. In repository Settings → Pages, select **GitHub Actions** as the
+source. Numbered photo pages are checked before deployment.
+
+Ramon approved this version for production testing on November 28, 2026.

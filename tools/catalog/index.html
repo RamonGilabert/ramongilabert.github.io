@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang='en'>
+<head>
+  <meta charset='utf-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1'>
+  <title>Photo catalog — Ramon Gilabert</title>
+  <link rel='stylesheet' href='/catalog/catalog.css'>
+  <script src='/catalog/catalog.js' defer></script>
+</head>
+<body>
+  <header>
+    <a href='/fotografia/' target='_blank'>Ramon Gilabert <span>Fotografia</span></a>
+    <div class='actions'><span id='save-state' role='status'>Loading photographs…</span><button id='export'>Export JSON</button><button id='save' class='primary' disabled>Save changes</button></div>
+  </header>
+  <main>
+    <aside>
+      <div class='heading'><h1>Catalog</h1><span id='count'></span></div>
+      <p class='muted'>Add what you remember. Select several photos to edit their details together.</p>
+      <label class='search-label'>Find a photo<input id='search' type='search' placeholder='Location, camera, or image description'></label>
+      <select id='filter' aria-label='Filter photographs'>
+        <option value='all'>All photographs</option><option value='unreviewed'>Not yet reviewed</option>
+        <option value='coordinates'>Missing coordinates</option><option value='camera'>Missing camera</option>
+        <option value='lens'>Missing lens</option><option value='edited'>Unsaved changes</option>
+      </select>
+      <div class='selection-tools'><button id='select-visible'>Select visible</button><button id='select-one'>Select one</button></div>
+      <p class='hint'>Shift-click a range. ⌘ / Ctrl-click to add a photo.</p>
+      <div id='thumbnails' class='thumbnails' aria-label='Photographs'></div>
+    </aside>
+    <section class='workspace' aria-label='Photo metadata editor'>
+      <div class='photo-heading'><span id='selection-title'>Choose a photograph</span><div class='actions'><button id='previous' aria-label='Previous photograph'>←</button><button id='next' aria-label='Next photograph'>→</button></div></div>
+      <div class='editor'>
+        <figure class='preview'><img id='photo' alt=''><figcaption><span id='coordinate-preview'>—</span><span id='equipment-preview'></span></figcaption></figure>
+        <form id='metadata'>
+          <fieldset id='fields' disabled>
+            <label>Rough location<input name='location' maxlength='200' placeholder='e.g. Naoshima, Japan'></label>
+            <label>Where were you?<textarea name='locationDescription' rows='3' maxlength='2000' placeholder='Landmarks, route, neighborhood, or anything you remember. Approximate is fine.'></textarea></label>
+            <div class='lookup'><button id='find-place' type='button'>Find approximate coordinates</button><a id='map' target='_blank' rel='noreferrer' hidden>View on map ↗</a></div>
+            <p class='hint'>Searches the place above using <a href='https://photon.komoot.io/' target='_blank' rel='noreferrer'>Photon</a> and <a href='https://www.openstreetmap.org/copyright' target='_blank' rel='noreferrer'>OpenStreetMap</a>. Choose a result to use its approximate point.</p>
+            <div id='place-results' aria-live='polite'></div>
+            <div class='pair'><label>Latitude<input name='latitude' type='number' step='any' min='-90' max='90' placeholder='Optional'></label><label>Longitude<input name='longitude' type='number' step='any' min='-180' max='180' placeholder='Optional'></label></div>
+            <label>Coordinate accuracy<select name='coordinateAccuracy'><option value='approximate'>Approximate area or landmark</option><option value='exact'>Exact capture point</option></select></label>
+            <div class='rule'></div>
+            <label>Camera<input name='camera' list='cameras' maxlength='160' placeholder='e.g. Leica M11'></label>
+            <label>Lens<input name='lens' list='lenses' maxlength='200' placeholder='e.g. APO Summicron-M 1:2/90'></label>
+            <p id='exif' class='hint'></p>
+            <button id='copy-equipment' type='button' class='text-button'>Use previous photo’s camera and lens</button>
+            <label>Location tick<input name='group' list='groups' maxlength='100' placeholder='e.g. Japan'></label>
+            <label class='checkbox'><input name='metadataReviewed' type='checkbox'> Details reviewed</label>
+            <button id='review-next' type='button' class='primary'>Mark reviewed, save & next</button>
+          </fieldset>
+        </form>
+      </div>
+      <p id='notice' role='status'></p>
+      <p class='hint footer-note'>Edits are kept as a draft in this browser. Save changes updates the local gallery and keeps a backup. Export JSON gives you a file you can share back here.</p>
+    </section>
+  </main>
+  <datalist id='cameras'></datalist><datalist id='lenses'></datalist><datalist id='groups'></datalist>
+</body>
+</html>

@@ -1,0 +1,124 @@
+# Fotografia
+
+Run from this repository:
+
+```sh
+python3 tools/serve.py --port 8081
+```
+
+Open <http://127.0.0.1:8081/fotografia/> or the local editor at <http://127.0.0.1:8081/catalog/>. There is no package installation or build step. The existing `public` directory remains the site root; `public/fotografia/index.html` serves the new route. Hosting must publish `public` as the web root.
+
+## Homepage and shared controls
+
+The homepage shares Fotografia’s thirteen-column grid, paper and Graphik. Its labels are Ramon Gilabert, Interaction Designer, Fotografia, and Contact. The homepage always uses the compact four-line layout. `contact.js` preserves the original ROT13 address and subject.
+
+- `k` opens the keyboard reference. Escape, Close, or the backdrop dismisses it; Tab stays within the panel.
+Page-entrance development is the fixed default: photographs reveal over 2.4 seconds with a 200ms stagger. The former `d` toggle and its saved preference are retired. Opening a photograph from the gallery scales from its thumbnail, as in the approved page-entrance mode.
+- `9` reloads from the top with the selected treatment. Page development and the compact homepage layout are fixed; saved preview overrides are ignored. Red tint starts off on a fresh load.
+- `r` toggles red development tint. It emerges within visible image detail and disappears as full color returns.
+The former `3` homepage-layout shortcut is retired. The four compact lines retain their 220ms development stagger.
+The linked **Ramon Gilabert** credit follows the introduction as the next line, with the same left edge and line height. It is gray at rest and darkens on hover or keyboard focus. No dash is shown. The homepage and gallery share a 112px top inset, reduced to 92px on mobile.
+
+Page links use actual DOM fades. Text exits over 480ms with the existing ease-out; photographs exit more gently over 650ms using `cubic-bezier(.4, 0, .2, 1)`. Both use a 55ms outgoing stagger capped at 220ms. Incoming elements fade over 640ms: text has a 70ms stagger capped at 280ms; photos use a separate 180ms stagger starting at 140ms, capped at 860ms total delay. Back/Forward replays the selected fade or development entrance after restoring preferences and recalculating gallery layout. Native viewport fades are skipped. The former `1`, `h`, `f`, `t`, and `m` experiments and their stored preferences are retired. Reduced motion skips the animations.
+
+## Gallery interaction
+
+- `0` toggles guides from the active layout’s actual columns, gutters, and margins. Guides never intercept input.
+- `g` switches between the gallery and a 2–4-column masonry grid while preserving the nearby photograph or the top of the page. Prints move and resize directly on a 720ms spring, staggered by 32ms up to 160ms. Captions slide and clip away without fading. Rapid toggles preserve current positions; scrolling cancels this rearrangement.
+- `l` cycles hidden metadata, coordinates with hover equipment, all metadata, and place names with hover coordinates/equipment. Place names are the default. Hover text uses reserved space, so revealing it does not shift the layout. Grid mode has no captions. Mobile taps open detail instead of revealing inline metadata.
+- On mobile (up to 700px), `2` cycles **Single**, **Varied**, **Scattered**, **Small**, and **List**. Varied is the default. Single uses the full width inside the margins; Varied uses 13 columns; Scattered and Small use 17. Small and List hide captions. Mobile gallery prints share a parallax pace with uniform visible gaps: 52px in Varied, 40px in Single/Small, and 28px in Scattered. List scrolls natively with a 24px gap. There are no special reductions to the opening gaps. Switching preserves the nearby photo.
+- The right-edge location rail reveals on hover or keyboard focus. Activate a location to scroll there. Mobile keeps the layout label and rail hidden.
+- Desktop hover or keyboard focus applies the red darkroom treatment. Development suppresses that treatment and hover metadata until it finishes; hovering and ordinary scrolling do not cancel development. Thumbnail pressing scales the image and its red layer together while keeping the hit area fixed.
+- Click or tap to open detail. Gallery clicks scale the photograph from its thumbnail. Direct numbered links still use lightbox development on a light background: a 500ms cover holds for 140ms, then the image develops over 2.4 seconds. `b` switches the background between light and black. The SVG exposure filter exists only while needed.
+- Closing reveals the selected photograph in the gallery. If its thumbnail is offscreen, the gallery centers it under the detail before closing; otherwise its scroll position stays unchanged. Scaling modes return to that thumbnail. Lightbox development also closes with a fade. An interrupted development keeps its current exposure while red tint decays over 220ms. The backdrop immediately follows a retargetable 8/s spring toward transparency. Gesture dismissals can be interrupted; Close, Escape, background taps, and history closes finish while consuming remaining wheel momentum.
+- Native hover resumes immediately when the gallery reappears. Pointer-opened detail returns focus to the gallery; keyboard-opened detail returns it to the selected thumbnail, without an additional focus scroll. The thumbnail reappears at the handoff, and its caption fades back independently.
+- Horizontal navigation uses a critically damped 16/s spring. Touch and mouse drags follow the pointer directly, then choose the current or one neighboring photograph from distance and release speed. Arrow keys retarget the same spring. Landing preserves the current position and bounds the existing velocity for the new destination.
+- Where `WheelEvent.momentum` is available, physical trackpad samples retarget the spring as the fingers move. The first inertial event chooses the current or one neighboring destination from physical travel and speed; the remaining OS momentum is consumed. A new physical phase immediately interrupts the previous motion, preserving the displayed position and choosing its destination relative to the previous intended index. Each physical swipe targets at most one neighboring photo. If no inertia follows, 180ms of quiet settles the stopped stroke using its distance alone; this completion timer never gates fresh input. Browsers without the momentum flag use native horizontal scrolling with mandatory snapping, whose travel and landing follow browser behavior.
+- Vertical touch pulls use springs: short pulls return and downward swipes dismiss. Vertical trackpad input retargets the pull and backdrop springs; dismissal triggers at 18% of viewport height, bounded to 110–180px. A reversal can interrupt gesture dismissal. After closing, a wheel guard consumes the old inertial tail until 180ms of quiet; a fresh physical event with `momentum: false` releases the guard immediately. Closing removes the page scroll lock. Control-wheel zoom bypasses the handler.
+- The opening exposure stays attached to its photograph and continues during gestures. Adjacent photographs appear fully developed, with independent metadata timing. A vertical drag takes control of movement and backdrop without restarting the reveal.
+- Every photo is a native link such as `/fotografia/1`. Opening pushes one history entry; browsing replaces it. Back closes detail and Forward reopens it. Direct links accept a trailing slash, open with development, and close to `/fotografia/`. Links support copying and opening in another tab. The gallery owns its scroll history: full-page departures save the position under a per-entry session key, and full-page returns restore it after layout. Photo entries inherit the same key, and reloads can read the latest position even when the browser captured older history state. Modal Back/Forward keeps the currently selected photograph’s return position.
+- Detail shows place, coordinates, and camera/lens on separate bottom-left lines, with Close at the top right. Images fit between these controls, including wrapped text and safe areas. Outside taps and Escape close; background drags remain swipes. The native dialog retains focus and locks background scrolling.
+
+Detail keeps one stable slot per photograph, currently 94, while loading at most five image panels around the visible photo. Slots are created after the manifest arrives and keep their geometry while nearby image contents are recycled. One animation loop drives exact critically damped springs, including horizontal movement at 16/s and scaling at 15/s. The spring writes the actual stage scroll position with snapping disabled. During the older-browser wheel fallback, native scrolling exclusively owns that position and enables snapping; scroll events do not overwrite a running spring. Decoded image nodes remain stable while their panels are retained. Metadata updates below 1% opacity before arrival, then fades back as the image settles. The loop stops when settled. Reduced motion disables development, parallax, rearrangement, and smooth navigation. Unverified aperture values are omitted from gallery lens captions; complete models remain in the catalog.
+
+## Local catalog
+
+The catalog lives in `tools/catalog/`, outside the published `public` folder. `tools/serve.py` serves it only on loopback, alongside the gallery. It uses Python’s standard library and vanilla JavaScript.
+
+1. Select a photo, Shift-click a range, or Command/Control-click to add photos. Edits apply to all selected photos.
+2. Add a rough location and a description of where you were. Camera and lens can be filled independently. Filter the index to find missing coordinates, camera, or lens information.
+3. **Find approximate coordinates** searches the place name through [Photon](https://github.com/komoot/photon) using OpenStreetMap data. Choose a candidate and check its map if needed. Searches happen only on an explicit click, are cached locally, and are limited to one per second. `FOTOGRAFIA_GEOCODER` can override the Photon-compatible endpoint. Longer contextual descriptions are saved for later refinement, rather than treated as exact GPS.
+4. **Save changes** writes `public/fotografia/photos.json` atomically and keeps the previous file in `.catalog-backups/`. It preserves fields you did not edit and rejects stale saves from another window. Refresh the gallery to see saved edits.
+5. **Export JSON** downloads the current metadata including unsaved edits, so you can send it back for further cataloging. Drafts also survive reloads in this browser. **Mark reviewed, save & next** speeds up a full pass.
+
+The editor accepts `location`, `locationDescription`, `group`, `camera`, `lens`, `latitude`, `longitude`, `coordinateAccuracy` (`approximate` or `exact`), `coordinateSource`, and `metadataReviewed`. Coordinates must be provided or cleared as a pair. The gallery shows place and coordinate information above camera plus lens. No approximation symbol is rendered. Confidence and sources remain in the data and the location tooltip distinguishes estimated locations from recorded coordinates.
+
+All 94 photographs have cleaned descriptions, coordinates, camera, and lens information following the November 27 catalog review. Place matches have 52 high, 19 medium, and 23 low confidence ratings. Coordinates are researched place estimates rather than recovered capture GPS. `coordinateUncertaintyMeters` is an editorial search radius, not a statistical accuracy claim. The full reasoning, equipment inferences, and references are in `docs/location-evidence.json`; the original rough notes remain in `.catalog-backups/`. No `(0, 0)` placeholders were treated as GPS.
+
+Phone images use their fixed Fusion lens. Q3 43 images use the fixed APO-Summicron 43mm f/2 ASPH. The user’s M-lens inventory supplies Summicron 90mm, Summicron 35mm, Summilux 50mm, and Artisans 50mm; uncertain lens generations are not invented. Four San Francisco 50mm assignments and the Zeiss 55mm model remain documented inferences.
+Validation: `python3 -m unittest discover -s tools -p 'test_catalog.py'` covers bulk writes, backup preservation, coordinate validation, atomic rejection, and stale-edit protection.
+
+## Photos
+
+`public/fotografia/photos.json` is the only content manifest. Entries are grouped by `group` in first-appearance order, preserving their order within each place; missing groups fall back to city, country, location, then Elsewhere. Each entry has a unique positive integer `number` used by `/fotografia/N`. The initial 94 numbers follow the displayed gallery order, but numbers remain unchanged when photos are reordered or regrouped. Preserve existing numbers. New photos require an entry, local files, and route generation; no layout edits are needed.
+
+```json
+{
+  "id": "unique-photo-name",
+  "width": 6000,
+  "height": 4000,
+  "alt": "A brief description of what is visible.",
+  "location": "Tokyo, Japan",
+  "group": "Japan",
+  "camera": "Leica M11",
+  "lens": "",
+  "latitude": 35.67686,
+  "longitude": 139.763895,
+  "coordinateAccuracy": "approximate",
+  "locationDescription": "",
+  "source": "https://unsplash.com/photos/your-photo-id",
+  "src": "images/unique-photo-name-1280.webp",
+  "srcset": "images/unique-photo-name-640.webp 640w, images/unique-photo-name-1280.webp 1280w"
+}
+```
+
+The example omits `number` intentionally: leave it out for a new photograph, then run the generator to assign the next number after the current maximum. It rejects invalid or duplicate numbers and IDs without renumbering existing entries.
+
+```sh
+python3 tools/generate_photo_routes.py
+python3 tools/generate_photo_routes.py --check
+```
+
+The generator copies `public/fotografia/index.html` into `public/fotografia/<number>/index.html` for every photograph. Each copy has `<base href="/fotografia/">` so shared assets resolve correctly, plus its own canonical and Open Graph URL. These are ordinary static documents for direct GitHub Pages loads, not a 404 fallback. Regenerate after adding photographs or changing the gallery template, including asset version references. `--check` verifies the manifest numbers and generated documents without writing files.
+
+Dimensions describe the original aspect ratio; images are never cropped. For your next upload, export 640px and 1280px wide WebP versions, with orientation baked into the pixels, then update the manifest. `source` is archival metadata and is not rendered as a link. Leave unavailable metadata blank; use `group` to curate the location rail. Avoid changing IDs if you want to retain each image’s deterministic size.
+
+The initial import contains **94 of the 129 photographs** reported by the live Unsplash profile on November 27, 2026. The other 35 could not be retrieved because the paginated feed presented an anti-bot challenge. The 188 local image variants total approximately 39 MB; visitors load only the responsive sizes near their viewport. There are no runtime requests or navigation links to Unsplash. Source URLs remain in the content manifest only as provenance.
+
+Location names combine public metadata, visible landmark/sign identifications, and context-based inferences requested by Ramon. `docs/location-evidence.json` records the method, reasoning, confidence, and supporting sources. `locationMethod` and `locationConfidence` in the photo manifest distinguish new visual matches from sequence-based guesses. Upload dates are supporting context, not capture dates.
+
+The latest review replaces broad country/island centers with museum, venue, street-intersection, and park anchors where the notes support them. Napa Valley, unspecified safari locations, several street details, the Seoul temple, and Formentera’s coast retain explicit uncertainty in their research records. Place-name confidence is separate from the accuracy of the camera’s estimated position.
+
+## Implementation
+
+`public/js/fotografia.js` measures layout on resize and view changes. Desktop prints span at least four of thirteen columns with deterministic positions; nearby prints reserve two horizontal columns where possible. `followingTop` in `fotografia-layout.js` solves separation at the same scroll position for both prints. It checks the endpoints where the preceding print’s bottom crosses the viewport, preserving the requested 64–120px gap without adding independent parallax extremes. Mobile uses the corresponding equal-speed formula for constant gaps. Neither uses per-index gap adjustments.
+
+Caption heights are included after widths are set. Four desktop bands move at 84%, 68%, 94%, and 76% of native scroll speed; mobile gallery prints move at 78%. Offscreen drift clamps only after a print clears the viewport by 200px. Scroll frames use cached geometry and write changed transforms. Location navigation and layout transitions invert the same motion formula to preserve their anchors.
+
+Page development decodes nearby images first, then develops them over 2.4 seconds with a 200ms stagger. Introduction lines use a grain mask with a 140ms stagger; homepage lines use 220ms. Captions follow their own photograph after 1400ms, over 1000ms with the same 200ms stagger. Hover and scrolling preserve the entrance. Opening detail, changing layout, or leaving the page cleans up the active development. Temporary filters and styles are removed when it settles. Cached Back/Forward entrances recalculate layout before replaying the current treatment.
+
+Graphik comes from existing local font files; `site.css` supplies shared tokens and guides. The site uses vanilla JavaScript, CSS, and Python’s standard library, with no framework or animation dependency. Current asset references use `v=45`.
+
+Run the interaction regressions from the repository root:
+
+```sh
+node tools/test_fotografia_motion.mjs
+node tools/test_fotografia_layout.mjs
+node tools/test_fotografia_links.mjs
+node tools/test_page_transitions.mjs
+node tools/test_photographic.mjs
+```
+
+These cover spring continuity, recorded physical/momentum wheel sequences, one-photo targets, zero-inertia release, vertical pull direction and reversal, closing tint, analytical spacing across viewport shapes, distinct photo/text staggering and exit easing, cached entrances, direct-photo initialization, ignored retired preferences, and reduced motion.
+
+Photographs use the same temporary WebGL renderer in every browser, including direct photo arrivals. It preserves the original exposure, saturation, and tint curve in sRGB, with premultiplied alpha to avoid brightening translucent pixels in Safari. Text keeps its original small SVG grain mask. GPU resources are released on completion, cancellation, and detail close; unavailable contexts use the original SVG effect. The photograph stagger is 200ms. Captions start 1400ms after their own photograph, use the same 200ms stagger, and finish alongside it. Initial hiding never uses the normal caption opacity transition.

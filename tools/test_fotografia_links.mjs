@@ -1,0 +1,224 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import vm from 'node:vm';
+import { connectPhotoLinks } from '../public/js/fotografia-links.js';
+
+const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+const source = await fs.readFile(new URL('../public/js/fotografia.js', import.meta.url), 'utf8');
+const ensureSource = source.match(/  function ensurePhotoVisible\(index\) \{[\s\S]*?\n  \}/)?.[0];
+assert.ok(ensureSource, 'Gallery provides the detail return callback.');
+assert.match(source, /createDetail\(photographs, reducedMotion, stopAnimations, ensurePhotoVisible\)/);
+
+// Exercise the actual callback with a real parallax coordinate calculation.
+for (const speed of [0, .06, .16, .22, .32]) {
+  const viewport = 800, roomTop = 400;
+  const photo = { y: 4800, height: 500, speed };
+  const scrolls = [];
+  let draws = 0, paintedScroll = 0;
+  const window = { scrollY: 0, scrollTo({ top, behavior }) {
+    assert.equal(behavior, 'instant'); this.scrollY = top; scrolls.push(top);
+  } };
+  const rect = () => {
+    const top = roomTop + photo.y + (paintedScroll + viewport / 2 - roomTop - photo.y - photo.height / 2) * speed - paintedScroll;
+    return { top, bottom: top + photo.height };
+  };
+  photo.image = { getBoundingClientRect: rect };
+  const context = { photographs: [photo], viewport, window, frame: 3,
+    scrollFor: (p, screenCenter) => roomTop + p.y + p.height / 2 - (screenCenter - viewport / 2 * p.speed) / (1 - p.speed),
+    cancelAnimationFrame() {}, draw() { draws++; paintedScroll = window.scrollY; } };
+  vm.createContext(context);
+  vm.runInContext(ensureSource + '\nthis.ensure = ensurePhotoVisible;', context);
+  const returned = context.ensure(0);
+  assert.equal(scrolls.length, 1);
+  assert.equal(draws, 1, 'Geometry is painted synchronously after scrolling.');
+  assert.ok(returned.top >= 0 && returned.bottom <= viewport);
+  context.ensure(0);
+  assert.equal(scrolls.length, 1, 'Visible photos do not change scroll.');
+  photo.image.getBoundingClientRect = () => ({ top: -490, bottom: 10 });
+  context.ensure(0);
+  assert.equal(scrolls.length, 1, 'Partly visible photos also retain scroll.');
+}
+
+function setup(path = '/fotografia/', { withHome = false, state = null, scroll = 240, storage = new Map(), storageBlocked = false } = {}) {
+  const window = new EventTarget();
+  window.scrollX = 0;
+  window.scrollY = scroll;
+  window.scrollTo = ({ left = 0, top, behavior }) => {
+    assert.equal(behavior, 'instant');
+    window.scrollX = left;
+    window.scrollY = top;
+  };
+  const entries = withHome ? [{ path: '/', document: 'home', state: null, scroll: 42, mode: 'auto' }] : [];
+  entries.push({ path, document: 'gallery', state, scroll, mode: 'auto' });
+  let cursor = entries.length - 1;
+  const photos = Array.from({ length: 20 }, (_, i) => ({ number: i + 1 }));
+  const emit = index => window.dispatchEvent(Object.assign(new Event('photochange'), { detail: { index } }));
+  function traverse(next) {
+    const crossingDocuments = entries[cursor].document !== entries[next].document;
+    entries[cursor].scroll = window.scrollY;
+    if (crossingDocuments && entries[cursor].document === 'gallery') window.dispatchEvent(new Event('pagehide'));
+    cursor = next;
+    globalThis.location = new URL(entries[cursor].path, 'https://gilabert.design');
+    // Native regression: restoration mode is captured before popstate.
+    const restoreMode = entries[cursor].mode;
+    if (entries[cursor].document === 'gallery') {
+      if (crossingDocuments) window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+      window.dispatchEvent(new Event('popstate'));
+    }
+    if (restoreMode === 'auto') window.scrollY = entries[cursor].scroll;
+  }
+  const history = {
+    get state() { return entries[cursor].state; },
+    get scrollRestoration() { return entries[cursor].mode; },
+    set scrollRestoration(mode) { entries[cursor].mode = mode; },
+    pushState(state, _, path) {
+      entries[cursor].scroll = window.scrollY;
+      entries.splice(cursor + 1);
+      entries.push({ path, document: 'gallery', state, scroll: window.scrollY, mode: entries[cursor].mode });
+      cursor++;
+      globalThis.location = new URL(path, location);
+    },
+    replaceState(state, _, path) {
+      entries[cursor].state = state;
+      if (path !== undefined) { entries[cursor].path = path; globalThis.location = new URL(path, location); }
+    },
+    back() { if (cursor > 0) traverse(cursor - 1); },
+    forward() { if (cursor + 1 < entries.length) traverse(cursor + 1); }
+  };
+  Object.assign(globalThis, { window, history, location: new URL(path, 'https://gilabert.design'),
+    sessionStorage: {
+      getItem(key) { if (storageBlocked) throw new Error('Storage unavailable'); return storage.get(key) ?? null; },
+      setItem(key, value) { if (storageBlocked) throw new Error('Storage unavailable'); storage.set(key, value); }
+    } });
+  const detail = {
+    isOpen: false, selected: 0, returnScroll: scroll,
+    open(index) { this.isOpen = true; this.selected = index; emit(index); },
+    select(index) { this.selected = index; emit(index); },
+    close() { window.scrollY = this.returnScroll; this.isOpen = false; emit(null); }
+  };
+  const { initial, restoreScroll } = connectPhotoLinks(photos, detail);
+  return { window, history, detail, initial, restoreScroll, entries, storage, current: () => entries[cursor] };
+}
+
+// Close after browsing to photo 20 keeps its revealed position through Back.
+{
+  const test = setup();
+  test.detail.open(0);
+  test.detail.select(19);
+  assert.equal(location.pathname, '/fotografia/20');
+  test.detail.returnScroll = 9200;
+  test.detail.close();
+  assert.equal(location.pathname, '/fotografia/');
+  assert.equal(test.window.scrollY, 9200);
+  assert.equal(test.history.scrollRestoration, 'manual');
+  assert.equal(test.entries[0].mode, 'manual');
+  test.history.forward();
+  await flush();
+  assert.equal(test.detail.selected, 19);
+  test.detail.select(4);
+  test.detail.returnScroll = 1800;
+  test.history.back();
+  await flush();
+  assert.equal(test.window.scrollY, 1800);
+}
+
+// Exact native failure: home -> gallery -> photo 1/5 -> close -> Back home ->
+// Forward gallery -> Forward photo 5 -> browse 20 -> Close.
+{
+  const test = setup('/fotografia/', { withHome: true, scroll: 0 });
+  test.detail.open(0);
+  test.detail.select(4);
+  test.detail.returnScroll = 1800;
+  test.detail.close();
+  assert.equal(test.window.scrollY, 1800);
+  test.history.back();
+  assert.equal(location.pathname, '/');
+  assert.equal(test.history.scrollRestoration, 'auto', 'Homepage keeps browser-owned restoration.');
+  assert.equal(test.window.scrollY, 42);
+  assert.deepEqual(test.entries[1].state.fotografiaScroll, { x: 0, y: 1800 });
+  test.history.forward();
+  await flush();
+  assert.equal(location.pathname, '/fotografia/');
+  assert.equal(test.history.scrollRestoration, 'manual');
+  test.restoreScroll(); // Gallery calls this after layout and before its entrance.
+  assert.equal(test.window.scrollY, 1800);
+  test.history.forward();
+  await flush();
+  assert.equal(location.pathname, '/fotografia/5');
+  assert.equal(test.detail.selected, 4);
+  test.detail.select(19);
+  test.detail.returnScroll = 9200;
+  test.detail.close();
+  assert.equal(location.pathname, '/fotografia/');
+  assert.equal(test.window.scrollY, 9200, 'Modal Back must not apply the older saved full-page position.');
+}
+
+// Direct-photo close replaces its URL, retaining the selected return position.
+{
+  const test = setup('/fotografia/5/');
+  assert.equal(test.initial, 4);
+  test.detail.open(test.initial);
+  test.detail.returnScroll = 1800;
+  test.detail.close();
+  assert.equal(location.pathname, '/fotografia/');
+  assert.equal(test.window.scrollY, 1800);
+  assert.equal(test.history.scrollRestoration, 'manual');
+  assert.equal(test.entries.length, 1);
+}
+
+// Cold gallery initialization restores saved coordinates only when geometry is ready.
+{
+  const test = setup('/fotografia/', { scroll: 0, state: { unrelated: 'retained', fotografiaScroll: { x: 0, y: 1800 } } });
+  assert.equal(test.window.scrollY, 0, 'Connecting does not scroll before gallery layout.');
+  test.restoreScroll();
+  assert.equal(test.window.scrollY, 1800);
+  test.window.scrollY = 2200;
+  test.window.dispatchEvent(new Event('pagehide'));
+  assert.equal(test.history.scrollRestoration, 'manual');
+  assert.equal(test.history.state.unrelated, 'retained');
+  assert.deepEqual(test.history.state.fotografiaScroll, { x: 0, y: 2200 });
+}
+
+// Reload may snapshot history.state before pagehide saves the latest position.
+{
+  const test = setup('/fotografia/', { scroll: 0, state: { fotografiaScroll: { x: 0, y: 1800 } } });
+  const key = test.history.state.fotografiaScrollKey;
+  assert.equal(typeof key, 'string');
+  test.detail.open(0);
+  assert.equal(test.history.state.fotografiaScrollKey, key, 'Photo entries inherit their gallery key.');
+  test.detail.select(19);
+  test.detail.returnScroll = 9200;
+  test.detail.close();
+  const reloadSnapshot = structuredClone(test.history.state);
+  assert.equal(reloadSnapshot.fotografiaScroll.y, 1800);
+  test.window.dispatchEvent(new Event('pagehide'));
+  const reloaded = setup('/fotografia/', { scroll: 0, state: reloadSnapshot, storage: test.storage });
+  reloaded.restoreScroll();
+  assert.equal(reloaded.window.scrollY, 9200, 'The stable key finds the latest position despite an older reload state clone.');
+}
+
+// Separate gallery entries in the same tab must not share saved positions.
+{
+  const storage = new Map();
+  const first = setup('/fotografia/', { scroll: 1700, storage });
+  first.window.dispatchEvent(new Event('pagehide'));
+  const firstState = structuredClone(first.history.state);
+  const second = setup('/fotografia/', { scroll: 6400, storage });
+  second.window.dispatchEvent(new Event('pagehide'));
+  assert.notEqual(firstState.fotografiaScrollKey, second.history.state.fotografiaScrollKey);
+  const restored = setup('/fotografia/', { scroll: 0, state: firstState, storage });
+  restored.restoreScroll();
+  assert.equal(restored.window.scrollY, 1700);
+}
+
+// Blocked session storage retains the existing history-state fallback.
+{
+  const test = setup('/fotografia/', { scroll: 0, storageBlocked: true, state: { fotografiaScroll: { x: 0, y: 1800 } } });
+  test.restoreScroll();
+  assert.equal(test.window.scrollY, 1800);
+  test.window.scrollY = 2200;
+  test.window.dispatchEvent(new Event('pagehide'));
+  assert.equal(test.history.state.fotografiaScroll.y, 2200);
+}
+
+console.log('Photo links passed: offscreen reveal, native history lifecycle, reload snapshots, isolated gallery keys, storage fallback, cold/BFCache restoration, and independent homepage restoration.');

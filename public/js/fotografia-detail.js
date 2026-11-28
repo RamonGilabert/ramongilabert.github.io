@@ -1,0 +1,701 @@
+import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, closingTintAt } from './fotografia-motion.js?v=45';
+import { createExposure } from './photographic.js?v=45';
+import { settings } from './site.js?v=45';
+
+// One spring loop owns the photograph and its presentation. Browsers without
+// wheel momentum phases can fall back to their native horizontal scroller.
+export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhotoVisible) {
+  const dialog = document.querySelector('.detail');
+  const stage = dialog.querySelector('.detail-stage');
+  const backdrop = dialog.querySelector('.detail-background');
+  const place = dialog.querySelector('.detail-place');
+  const coordinates = dialog.querySelector('.detail-coordinates');
+  const camera = dialog.querySelector('.detail-camera');
+  const close = dialog.querySelector('.detail-close');
+  const info = dialog.querySelector('.detail-info');
+  const gallery = document.querySelector('.photographs');
+  const status = dialog.querySelector('.detail-status');
+  const announcement = document.querySelector('.announcement');
+  const panels = new Map();
+  const decoded = new Map();
+  const trackpad = createDismissGesture();
+  const wheelSwipe = createWheelSwipe();
+  const track = document.createElement('div');
+  track.className = 'detail-track';
+  const slots = [];
+  stage.append(track, dialog.querySelector('.detail-ui'));
+  const spring = value => ({ value: value, target: value, velocity: 0 });
+  const position = spring(0), y = spring(0), zoom = spring(1), shade = spring(1), press = spring(1);
+  const fade = spring(1);
+  const ink = spring(0);
+  const caption = spring(0);
+  const states = [position, y, zoom, shade, press, fade, ink, caption];
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  let background = 'white';
+  let openingEffect = settings.effect;
+  let width = 0, height = 0, stride = 0, edge = 0, imageTop = 0, imageBottom = 0;
+  let frame = 0, previousTime = 0, selected = -1;
+  let origin, source, opener, pointer, focusReturn;
+  let closing = false, revealStarted = -1, coverStarted = -1, coverFrom = 0;
+  let returning = false;
+  let closingStarted = 0;
+  let closeCanInterrupt = true;
+  let opening = false, openVersion = 0;
+  let described = -1, frozenProgress = 1;
+  let exposureIndex = -1, exposureRed = 1;
+  let returnedCaption = null;
+  let wheelGuard = false, wheelPulling = false, wheelTimer = 0;
+  let nativeScroll = false;
+  let wheelDragging = false;
+
+  function reset(state, value) {
+    state.value = state.target = value;
+    state.velocity = 0;
+  }
+
+  function frequency(state) {
+    return state === position ? 16 : state === fade ? 20 : state === zoom ? 15 :
+      state === shade && closing ? 8 :
+      state === ink || state === caption ? (state.target ? 12 : 30) : 22;
+  }
+
+  function reveal() {
+    coverFrom = shade.value;
+    coverStarted = openingEffect === 'detail' && !reducedMotion.matches ? performance.now() : -1;
+    revealStarted = coverStarted < 0 ? -1 : coverStarted + 640;
+  }
+
+  function exposureProgress(now) {
+    if (closing) return frozenProgress + (returning && origin.index === exposureIndex ? (1 - frozenProgress) * (1 - zoom.value) : 0);
+    return revealStarted < 0 ? 1 : clamp((now - revealStarted) / 2400, 0, 1);
+  }
+
+  function measure() {
+    settleWheel();
+    width = dialog.clientWidth;
+    height = dialog.clientHeight;
+    edge = width <= 700 ? 24 : Math.min(88, Math.max(24, width * .046));
+    stride = width + 24;
+    // The manifest arrives after this controller is connected. Keep every snap
+    // target stable once created; only nearby image contents are recycled.
+    while (slots.length < photographs.length) {
+      const slot = document.createElement('div');
+      slot.className = 'detail-slot';
+      slot.dataset.index = slots.length;
+      track.append(slot);
+      slots.push(slot);
+    }
+    track.style.width = ((photographs.length - 1) * stride + width) + 'px';
+    slots.forEach(function(slot, index) {
+      slot.style.left = index * stride + 'px';
+      slot.style.width = width + 'px';
+    });
+    imageTop = close.getBoundingClientRect().bottom + 24;
+    imageBottom = Math.max(imageTop + 48, info.getBoundingClientRect().top - 24);
+    panels.forEach((panel, index) => fit(panel, index));
+    stage.scrollTo({ left: position.value * stride, behavior: 'instant' });
+  }
+
+  function readPosition() {
+    position.value = clamp(stage.scrollLeft / stride, 0, photographs.length - 1);
+    position.target = Math.round(position.value);
+    position.velocity = 0;
+  }
+
+  function scrollToPhoto(index) {
+    stopScroll();
+    position.target = clamp(Math.round(index), 0, photographs.length - 1);
+    const limit = frequency(position) * Math.abs(position.target - position.value);
+    position.velocity = clamp(position.velocity, -limit, limit);
+    wake();
+  }
+
+  function stopScroll() {
+    if (!nativeScroll) return;
+    readPosition();
+    nativeScroll = false;
+    stage.classList.remove('is-native');
+    stage.scrollTo({ left: position.value * stride, behavior: 'instant' });
+  }
+
+  stage.addEventListener('scroll', function() {
+    if (!dialog.open || !nativeScroll) return;
+    readPosition();
+    wake();
+  }, { passive: true });
+  stage.addEventListener('scrollend', function() {
+    if (!nativeScroll) return;
+    readPosition();
+    wake();
+  });
+
+  function fit(panel, index) {
+    const ratio = photographs[index].ratio;
+    panel.width = Math.min(width - edge * 2, (imageBottom - imageTop) / ratio);
+    const imageHeight = panel.width * ratio;
+    panel.centerY = (imageTop + imageBottom) * .5;
+    panel.print.style.cssText = 'width:' + panel.width + 'px;height:' + imageHeight + 'px;left:' + (width - panel.width) * .5 + 'px;top:' + (panel.centerY - imageHeight * .5) + 'px';
+    panel.developing = true;
+  }
+
+  function restoreSource() {
+    if (source) source.style.visibility = '';
+    source = null;
+  }
+
+  function releaseOpening() {
+    if (!opener) return;
+    opener.classList.remove('is-opening');
+    opener.removeAttribute('aria-busy');
+    opener.style.removeProperty('--opening-red');
+    opener.style.removeProperty('--opening-filter');
+  }
+
+  function restoreFocus() {
+    if (focusReturn && focusReturn.isConnected) focusReturn.focus({ preventScroll: true });
+  }
+
+  function cancelReturnedCaption() {
+    if (!returnedCaption) return;
+    returnedCaption.animation.cancel();
+    returnedCaption = null;
+  }
+
+  function holdReturnedCaption(index) {
+    cancelReturnedCaption();
+    const element = photographs[index].caption;
+    returnedCaption = { element: element, opacity: getComputedStyle(element).opacity, revealing: false,
+      animation: element.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'both' }) };
+  }
+
+  function revealReturnedCaption() {
+    if (!returnedCaption || returnedCaption.revealing) return;
+    const current = returnedCaption;
+    current.revealing = true;
+    current.animation.cancel();
+    current.animation = current.element.animate([{ opacity: 0 }, { opacity: current.opacity }],
+      { duration: reducedMotion.matches ? 0 : 640, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both' });
+    current.animation.finished.then(function() {
+      if (returnedCaption === current) cancelReturnedCaption();
+    }).catch(function() {});
+  }
+
+  // Reveal the actual print in the same frame that removes its modal copy.
+  // The dialog's queued close event is too late for this visual handoff.
+  function handoff() {
+    releaseOpening();
+    restoreSource();
+    revealReturnedCaption();
+  }
+
+  function describe(index) {
+    described = index;
+    const photo = photographs[index];
+    place.textContent = photo.caption.querySelector('.place-name').textContent;
+    coordinates.textContent = photo.caption.querySelector('.coordinates').textContent;
+    camera.textContent = photo.caption.querySelector('.camera').textContent;
+  }
+
+  function select(index) {
+    if (index !== selected) {
+      restoreSource();
+      selected = index;
+      const photo = photographs[index];
+      status.textContent = (index + 1) + ' of ' + photographs.length + '. ' + photo.image.alt;
+      if (dialog.open && !closing) window.dispatchEvent(new CustomEvent('photochange', { detail: { index: index } }));
+    }
+    const panel = panels.get(index);
+    if (!source && !closing && panel && panel.image.complete && panel.image.naturalWidth &&
+      (openingEffect !== 'detail' || shade.value > .999 && fade.value > .999)) {
+      source = photographs[index].print;
+      source.style.visibility = 'hidden';
+      releaseOpening();
+    }
+  }
+
+  function load(index) {
+    if (!decoded.has(index)) {
+      const image = new Image();
+      image.src = photographs[index].image.src;
+      decoded.set(index, { image: image, promise: image.decode().then(() => image).catch(() => null) });
+    }
+    return decoded.get(index).promise;
+  }
+
+  function panelAt(index) {
+    if (panels.has(index)) return panels.get(index);
+    const photo = photographs[index];
+    const element = document.createElement('div');
+    const print = document.createElement('div');
+    load(index).then(wake);
+    const image = decoded.get(index).image;
+    element.className = 'detail-panel';
+    print.className = 'detail-print';
+    image.className = 'detail-image';
+    image.alt = photo.image.alt;
+    image.draggable = false;
+    image.decoding = 'async';
+    print.append(image);
+    element.append(print);
+    slots[index].append(element);
+    const panel = { element: element, print: print, image: image };
+    fit(panel, index);
+    panels.set(index, panel);
+    return panel;
+  }
+
+  function render(now) {
+    if (!nativeScroll) stage.scrollLeft = position.value * stride;
+    const current = clamp(Math.round(position.value), 0, photographs.length - 1);
+    // Prepare the next two images before navigation, outside the first moving frame.
+    const first = Math.max(0, current - 2);
+    const last = Math.min(photographs.length - 1, current + 2);
+    for (const [index, panel] of panels) {
+      if (index < first || index > last) { panel.exposure?.remove(); panel.element.remove(); panels.delete(index); decoded.delete(index); }
+    }
+    if (!closing) select(current);
+    const progress = exposureProgress(now);
+    const red = settings.red ? exposureRed * (closing ? closingTintAt(frozenProgress, progress, now - closingStarted) : 1) : 0;
+    for (let index = first; index <= last; index++) {
+      const panel = panelAt(index);
+      const travel = index === origin.index ? 1 - zoom.value : 0;
+      const scale = (1 + (origin.rect.width / panel.width - 1) * travel) * press.value * (1 - .14 * clamp(y.value / height, 0, 1));
+      const dx = (origin.rect.left + origin.rect.width * .5 - width * .5) * travel;
+      const dy = (origin.rect.top + origin.rect.height * .5 - panel.centerY) * travel;
+      panel.element.style.transform = 'translate3d(0,' + y.value + 'px,0)';
+      if (panel.active !== (index === current)) {
+        panel.active = index === current;
+        panel.element.setAttribute('aria-hidden', String(!panel.active));
+      }
+      panel.print.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + scale + ')';
+      const developing = progress < 1 && index === exposureIndex;
+      if (developing || panel.developing) {
+        if (developing && !panel.exposure) panel.exposure = createExposure(false, panel.image);
+        panel.image.style.opacity = developing ? panel.exposure.update(progress, red) : 1;
+        panel.image.style.filter = developing ? panel.exposure.filter : 'none';
+        if (!developing) { panel.exposure?.remove(); panel.exposure = null; }
+        panel.developing = developing;
+      }
+    }
+    backdrop.style.opacity = shade.value;
+    dialog.style.opacity = 1;
+    track.style.opacity = fade.value;
+    close.style.opacity = ink.value;
+    info.style.opacity = caption.value;
+    if (progress === 1) revealStarted = -1;
+  }
+
+  function tick(now) {
+    frame = 0;
+    const seconds = clamp((now - previousTime) / 1000, 0, .05);
+    previousTime = now;
+    let moving = false;
+    const developed = position.target !== exposureIndex || (openingEffect === 'detail' ? exposureProgress(now) > .72 : zoom.value > .94);
+    const arrived = !pointer && !wheelDragging && Number.isInteger(position.target) && Math.abs(position.value - position.target) < .06;
+    if (!closing && Number.isInteger(position.target) && described !== position.target && caption.value < .01) {
+      reset(caption, 0);
+      describe(position.target);
+    }
+    ink.target = !closing && developed ? clamp(1 - y.value / (height * .22), 0, 1) : 0;
+    caption.target = arrived && described === position.target ? ink.target : 0;
+    if (coverStarted >= 0) {
+      const t = clamp((now - coverStarted) / 500, 0, 1);
+      reset(shade, coverFrom + (1 - coverFrom) * t * t * (3 - 2 * t));
+      if (t === 1) coverStarted = -1;
+    }
+    for (const state of states) {
+      if (state === position && (nativeScroll || pointer)) continue;
+      if (pointer && pointer.axis === 'y' && (state === y || state === shade)) continue;
+      if (state === shade && coverStarted >= 0) continue;
+      if (reducedMotion.matches) reset(state, state.target);
+      else moving = advanceSpring(state, seconds, frequency(state)) || moving;
+    }
+    if (y.value < 0) { y.value = 0; y.velocity = 0; }
+    if (shade.value < 0 || shade.value > 1) { shade.value = clamp(shade.value, 0, 1); shade.velocity = 0; }
+    render(now);
+    if (closing && shade.value < .35 && (returning ? zoom.value < .08 && Math.abs(position.value - position.target) < .04 && y.value < 8 : fade.value < .12)) revealReturnedCaption();
+    if (closing && shade.value < .003 && (returning ? zoom.value === 0 && y.value === 0 && Math.abs(position.value - position.target) < .001 : fade.value < .002)) {
+      handoff();
+      dialog.close();
+      restoreFocus();
+      return;
+    }
+    if (moving || revealStarted >= 0 || coverStarted >= 0 || closing) frame = requestAnimationFrame(tick);
+  }
+
+  function wake() {
+    if (!frame && dialog.open) {
+      previousTime = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+  }
+
+  async function open(index, options = {}) {
+    if (index < 0 || index >= photographs.length || dialog.open || opening) return;
+    opening = true;
+    const version = ++openVersion;
+    beforeOpen();
+    cancelReturnedCaption();
+    openingEffect = options.reveal ? 'detail' : settings.effect;
+    opener = photographs[index].print;
+    const keyboard = options.keyboard ?? (!options.reveal && document.activeElement === opener && opener.matches(':focus-visible'));
+    focusReturn = keyboard ? opener : gallery;
+    opener.style.setProperty('--opening-red', getComputedStyle(opener, '::after').opacity);
+    opener.style.setProperty('--opening-filter', getComputedStyle(photographs[index].image).filter);
+    opener.classList.add('is-opening');
+    opener.setAttribute('aria-busy', 'true');
+    const image = await load(index);
+    if (version !== openVersion) return;
+    opening = false;
+    opener.removeAttribute('aria-busy');
+    if (!image) { releaseOpening(); return; }
+    exposureIndex = index;
+    exposureRed = 1;
+    origin = { index: index, rect: photographs[index].image.getBoundingClientRect() };
+    reset(position, index); reset(y, 0); reset(press, 1); reset(fade, 1); reset(ink, 0); reset(caption, 0);
+    reset(zoom, openingEffect !== 'detail' && !reducedMotion.matches ? 0 : 1);
+    reset(shade, reducedMotion.matches ? 1 : 0);
+    zoom.target = shade.target = 1;
+    closing = false;
+    stage.classList.remove('is-native');
+    returning = false;
+    wheelPulling = false;
+    wheelDragging = false;
+    wheelSwipe.reset();
+    nativeScroll = false;
+    if (!wheelGuard) trackpad.reset();
+    reveal();
+    dialog.dataset.background = background;
+    document.documentElement.classList.add('has-detail');
+    dialog.showModal();
+    describe(index);
+    measure();
+    render(performance.now());
+    stage.focus({ preventScroll: true });
+    wake();
+  }
+
+  function navigate(direction) {
+    if (!dialog.open || closing && !resumeClosing()) return;
+    if (pointer) endGesture(performance.now(), true);
+    settleWheel();
+    fade.target = 1;
+    scrollToPhoto(position.target + direction);
+    zoom.target = shade.target = press.target = 1;
+    y.target = 0;
+    coverStarted = -1;
+    wake();
+  }
+
+  function resumeClosing() {
+    if (!closing) return true;
+    if (!closeCanInterrupt) return false;
+    const now = performance.now();
+    const progress = exposureProgress(now);
+    exposureRed *= closingTintAt(frozenProgress, progress, now - closingStarted);
+    if (revealStarted >= 0) revealStarted = progress < 1 ? now - progress * 2400 : -1;
+    closing = returning = false;
+    cancelReturnedCaption();
+    coverStarted = -1;
+    position.target = clamp(Math.round(position.value), 0, photographs.length - 1);
+    select(position.target);
+    zoom.target = shade.target = press.target = fade.target = 1;
+    y.target = 0;
+    wake();
+    return true;
+  }
+
+  function dismiss(interruptible = true) {
+    if (opening && !dialog.open) {
+      opening = false;
+      openVersion++;
+      releaseOpening();
+      window.dispatchEvent(new CustomEvent('photochange', { detail: { index: null } }));
+      return;
+    }
+    if (!dialog.open) return;
+    if (closing) {
+      if (interruptible === false) closeCanInterrupt = false;
+      return;
+    }
+    const gesture = pointer;
+    pointer = null;
+    wheelDragging = false;
+    wheelSwipe.reset();
+    if (gesture && stage.hasPointerCapture(gesture.id)) stage.releasePointerCapture(gesture.id);
+    stopScroll();
+    const index = clamp(Math.round(position.value), 0, photographs.length - 1);
+    select(index);
+    closing = true;
+    closeCanInterrupt = interruptible !== false;
+    closingStarted = performance.now();
+    shade.target = 0;
+    wheelPulling = false;
+    trackpad.lock();
+    frozenProgress = revealStarted < 0 ? 1 : clamp((performance.now() - revealStarted) / 2400, 0, 1);
+    ink.target = 0;
+    caption.target = 0;
+    coverStarted = -1;
+    releaseOpening();
+    const rect = ensurePhotoVisible(index);
+    if (focusReturn !== gallery) focusReturn = photographs[index].print;
+    returning = settings.effect !== 'detail' && rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.left < width && rect.bottom > 0 && rect.top < height;
+    holdReturnedCaption(index);
+    scrollToPhoto(index);
+    if (returning) {
+      origin = { index: index, rect: rect };
+      restoreSource();
+      opener = source = photographs[index].print;
+      source.style.visibility = 'hidden';
+      zoom.target = y.target = 0;
+      press.target = fade.target = 1;
+    } else {
+      restoreSource();
+      y.target = y.value > 0 ? Math.min(height * .6, y.value + Math.max(0, y.velocity) * .18) : 0;
+      zoom.target = press.target = 1;
+      fade.target = 0;
+    }
+    wake();
+  }
+
+  function beginGesture(x, pointY, time, id, type, intended) {
+    fade.target = 1;
+    pointer = { id: id, type: type, x: x, y: pointY, lastX: x, lastY: pointY,
+      time: time, position: position.value, offset: y.value, shade: shade.value,
+      start: clamp(Math.round(intended), 0, photographs.length - 1), axis: null };
+    position.target = position.value;
+    position.velocity = 0;
+    y.target = 0;
+    shade.target = 1;
+    zoom.target = 1;
+    press.target = .985;
+    wake();
+  }
+
+  function moveGesture(x, pointY, time) {
+    const dx = x - pointer.x, dy = pointY - pointer.y;
+    if (!pointer.axis && Math.hypot(dx, dy) > 7) {
+      pointer.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      coverStarted = -1;
+      if (pointer.axis === 'y') {
+        stopScroll();
+        pointer.offset = y.value; pointer.shade = shade.value;
+      }
+    }
+    const seconds = Math.max(.008, (time - pointer.time) / 1000);
+    if (pointer.axis === 'x') {
+      const proposed = pointer.position - dx / stride;
+      position.value = clamp(proposed, Math.max(0, pointer.position - 1), Math.min(photographs.length - 1, pointer.position + 1));
+      position.velocity = position.velocity * .4 - (x - pointer.lastX) / stride / seconds * .6;
+    } else if (pointer.axis === 'y') {
+      y.value = Math.max(0, pointer.offset + dy);
+      y.velocity = y.velocity * .4 + (pointY - pointer.lastY) / seconds * .6;
+      shade.value = clamp(pointer.shade - (y.value - pointer.offset) / (height * .8), 0, 1);
+      shade.velocity = -y.velocity / (height * .8);
+    }
+    pointer.lastX = x; pointer.lastY = pointY; pointer.time = time;
+    wake();
+  }
+
+  function endGesture(time, cancelled = false) {
+    if (!pointer) return;
+    const gesture = pointer;
+    pointer = null;
+    if (stage.hasPointerCapture(gesture.id)) stage.releasePointerCapture(gesture.id);
+    if (time - gesture.time > 100 || cancelled) position.velocity = y.velocity = shade.velocity = 0;
+    press.target = zoom.target = shade.target = 1;
+    const backgroundTap = !gesture.axis && gesture.background;
+    const pulledDown = gesture.axis === 'y' && y.value + y.velocity * .18 > height * .18;
+    if (!cancelled && (backgroundTap || pulledDown)) {
+      dismiss(!backgroundTap);
+    } else {
+      if (gesture.axis === 'x') {
+        const dragged = gesture.start + position.value - gesture.position;
+        scrollToPhoto(swipeTarget(dragged, position.velocity, gesture.start, photographs.length));
+      } else {
+        scrollToPhoto(Math.round(position.value));
+      }
+      y.target = 0;
+    }
+    for (const state of [y, shade]) {
+      const limit = frequency(state) * Math.abs(state.target - state.value);
+      state.velocity = clamp(state.velocity, -limit, limit);
+    }
+    wake();
+  }
+
+  stage.addEventListener('pointerdown', function(event) {
+    if (event.target.closest('.detail-ui') || !event.isPrimary || event.button !== 0 || !dialog.open || closing && !resumeClosing()) return;
+    if (pointer) endGesture(event.timeStamp, true);
+    settleWheel();
+    trackpad.reset();
+    const intended = position.target;
+    event.preventDefault();
+    stopScroll();
+    const print = panels.get(selected).print.getBoundingClientRect();
+    const outside = event.clientX < print.left || event.clientX > print.right || event.clientY < print.top || event.clientY > print.bottom;
+    beginGesture(event.clientX, event.clientY, event.timeStamp, event.pointerId, event.pointerType, intended);
+    pointer.background = outside;
+    if (outside) press.target = 1;
+    stage.setPointerCapture(event.pointerId);
+  });
+  stage.addEventListener('pointermove', function(event) {
+    if (pointer && pointer.id === event.pointerId) moveGesture(event.clientX, event.clientY, event.timeStamp);
+  });
+  stage.addEventListener('pointerup', function(event) {
+    if (pointer && pointer.id === event.pointerId) endGesture(event.timeStamp);
+  });
+  stage.addEventListener('pointercancel', function(event) {
+    if (pointer && pointer.id === event.pointerId) endGesture(event.timeStamp, true);
+  });
+  stage.addEventListener('lostpointercapture', function(event) {
+    if (pointer && pointer.id === event.pointerId) endGesture(event.timeStamp, true);
+  });
+
+  function settleVerticalWheel() {
+    if (dialog.open && !closing && !pointer && wheelPulling) {
+      scrollToPhoto(Math.round(position.value));
+      y.target = 0;
+      shade.target = zoom.target = press.target = 1;
+      wake();
+    }
+    wheelPulling = false;
+  }
+
+  function settleWheel() {
+    wheelSwipe.reset();
+    wheelDragging = false;
+    settleVerticalWheel();
+  }
+
+  function finishWheel() {
+    clearTimeout(wheelTimer);
+    wheelTimer = 0;
+    const landing = wheelSwipe.finish();
+    if (landing && dialog.open && !closing && !pointer) scrollToPhoto(landing.target);
+    settleWheel();
+    wheelGuard = false;
+    trackpad.reset();
+    if (!dialog.open) document.documentElement.classList.remove('has-detail');
+  }
+
+  // Keep consuming the same stroke after close; its momentum belongs to the
+  // detail, never to the gallery underneath. Release only when input is quiet.
+  window.addEventListener('wheel', function(event) {
+    if (document.querySelector('.shortcuts[open]')) return;
+    if (event.ctrlKey || !dialog.open && !wheelGuard) return;
+    // A new finger movement belongs to the page once detail has closed. Only
+    // the old inertial tail remains owned by the dismissed photograph.
+    if (!dialog.open && event.momentum === false) { finishWheel(); return; }
+    wheelGuard = true;
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(finishWheel, trackpad.idle);
+    // Horizontal input belongs to the browser's scroll operation. There is no
+    // committed-photo latch, renewal threshold, or waiting period between flicks.
+    if (dialog.open && Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+      if (closing && !resumeClosing()) { event.preventDefault(); return; }
+      if (pointer) endGesture(event.timeStamp, true);
+      settleVerticalWheel();
+      trackpad.reset();
+      if (typeof event.momentum === 'boolean') {
+        event.preventDefault();
+        event.stopPropagation();
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? width : 1;
+        const movement = wheelSwipe.read(event.deltaX * unit, event.momentum, event.timeStamp,
+          stage.scrollLeft / stride, position.target, stride, photographs.length);
+        if (movement?.phase === 'drag') {
+          if (movement.begin) stopScroll();
+          wheelDragging = true;
+          position.target = movement.value;
+        } else if (movement?.phase === 'settle') {
+          wheelDragging = false;
+          scrollToPhoto(movement.target);
+        }
+        coverStarted = -1;
+        zoom.target = shade.target = press.target = 1;
+        y.target = 0;
+        wake();
+        return;
+      }
+      if (!nativeScroll) {
+        nativeScroll = true;
+        readPosition();
+        stage.classList.add('is-native');
+      }
+      coverStarted = -1;
+      zoom.target = shade.target = press.target = 1;
+      y.target = 0;
+      wake();
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
+    const action = trackpad.read(event.deltaY * unit, event.timeStamp, clamp(height * .18, 110, 180));
+    if (!dialog.open) { trackpad.lock(); return; }
+    if (closing) {
+      if (!(trackpad.reversing || !trackpad.locked) || !resumeClosing()) { trackpad.lock(); return; }
+      if (trackpad.reversing) { trackpad.lock(); return; }
+    }
+    if (trackpad.locked && action !== 'dismiss') return;
+    if (pointer) endGesture(event.timeStamp, true);
+    wheelSwipe.reset();
+    wheelDragging = false;
+    if (trackpad.pull) {
+      if (!wheelPulling) stopScroll();
+      wheelPulling = true;
+      coverStarted = -1;
+      y.target = Math.min(trackpad.pull, height * .5);
+      shade.target = clamp(1 - y.target / (height * .8), 0, 1);
+      press.target = zoom.target = 1;
+      wake();
+    }
+    if (action === 'dismiss') dismiss();
+  }, { capture: true, passive: false });
+  close.addEventListener('click', () => dismiss(false));
+  dialog.addEventListener('cancel', function(event) { event.preventDefault(); dismiss(false); });
+  dialog.addEventListener('close', function() {
+    cancelAnimationFrame(frame); frame = 0;
+    handoff();
+    pointer = null; closing = false; selected = described = -1;
+    stage.classList.remove('is-native');
+    nativeScroll = false;
+    if (!wheelGuard) trackpad.reset();
+    panels.forEach(function(panel) { panel.exposure?.remove(); panel.element.remove(); });
+    panels.clear(); decoded.clear();
+    document.documentElement.classList.remove('has-detail');
+    restoreFocus();
+    window.dispatchEvent(new CustomEvent('photochange', { detail: { index: null } }));
+  });
+
+  document.addEventListener('keydown', function(event) {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing ||
+      event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    const key = event.key.toLowerCase();
+    if (key === 'escape' && opening) { event.preventDefault(); dismiss(); }
+    if (key === 'b' && !event.repeat) {
+      event.preventDefault();
+      background = background === 'black' ? 'white' : 'black';
+      dialog.dataset.background = background;
+      announcement.textContent = background + ' detail background';
+    }
+    if (key === 'r') wake();
+    if (dialog.open && (key === 'arrowleft' || key === 'arrowright')) {
+      event.preventDefault();
+      if (!event.repeat) navigate(key === 'arrowleft' ? -1 : 1);
+    }
+  });
+  window.addEventListener('resize', function() {
+    if (dialog.open) { measure(); if (!closing) reset(zoom, 1); wake(); }
+  }, { passive: true });
+  window.addEventListener('blur', function() {
+    if (pointer) endGesture(performance.now(), true);
+    finishWheel();
+  });
+  reducedMotion.addEventListener('change', function() {
+    if (reducedMotion.matches) { coverStarted = revealStarted = -1; if (!closing) shade.target = 1; }
+    wake();
+  });
+
+  return { open: open, close: () => dismiss(false), preload: load, get isOpen() { return dialog.open || opening; } };
+}

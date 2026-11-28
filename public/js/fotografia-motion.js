@@ -1,0 +1,134 @@
+// A critically damped spring: a soft landing without overshoot.
+export function settle(t) {
+  t = Math.max(0, Math.min(1, t));
+  return (1 - (1 + 8 * t) * Math.exp(-8 * t)) / (1 - 9 * Math.exp(-8));
+}
+
+// Exact critically damped spring step. Keeping velocity makes a new target or
+// a released swipe continue from the motion already on screen.
+export function advanceSpring(state, seconds, frequency = 18) {
+  const distance = state.value - state.target;
+  const velocity = state.velocity + frequency * distance;
+  const decay = Math.exp(-frequency * seconds);
+  state.value = state.target + (distance + velocity * seconds) * decay;
+  state.velocity = (state.velocity - frequency * velocity * seconds) * decay;
+  if (Math.abs(state.value - state.target) < .001 && Math.abs(state.velocity) < .01) {
+    state.value = state.target;
+    state.velocity = 0;
+    return false;
+  }
+  return true;
+}
+
+export function swipeTarget(position, velocity, start, count) {
+  const projected = position + velocity * .18 - start;
+  const direction = Math.abs(projected) > .22 ? Math.sign(projected) : 0;
+  return Math.max(0, Math.min(count - 1, start + direction));
+}
+
+// The platform's momentum flag separates physical dragging from release.
+// Time measures velocity only; it never decides whether another swipe began.
+export function createWheelSwipe() {
+  let stroke;
+  function release(velocity) {
+    if (!stroke || stroke.released) return null;
+    stroke.released = true;
+    return { phase: 'settle', target: swipeTarget(
+      stroke.start + stroke.value - stroke.origin, velocity, stroke.start, stroke.count
+    ) };
+  }
+  return {
+    reset() { stroke = null; },
+    finish() { return release(0); },
+    read(dx, momentum, time, position, intended, stride, count) {
+      if (momentum === true) return release(stroke ? stroke.velocity : 0);
+      if (momentum !== false) return null;
+      const bound = value => Math.max(0, Math.min(count - 1, value));
+      const begin = !stroke || stroke.released;
+      if (begin) {
+        stroke = { origin: bound(position), value: bound(position), start: bound(Math.round(intended)),
+          velocity: 0, time: time - 16, count: count, released: false };
+      }
+      const seconds = Math.max(.001, (time - stroke.time) / 1000);
+      const delta = dx / stride;
+      stroke.value = Math.max(Math.max(0, stroke.origin - 1),
+        Math.min(Math.min(count - 1, stroke.origin + 1), stroke.value + delta));
+      stroke.velocity = stroke.velocity * .4 + delta / seconds * .6;
+      stroke.time = time;
+      return { phase: 'drag', value: stroke.value, begin: begin };
+    }
+  };
+}
+
+// A vertical pull keeps its initial direction until a quiet boundary. After
+// dismissal, consume the tail while still reporting a deliberate reversal.
+export function createDismissGesture() {
+  let stroke;
+  const idle = 180;
+  return {
+    reset() { stroke = null; },
+    lock() { if (stroke) stroke.locked = true; },
+    idle: idle,
+    get locked() { return !!stroke && stroke.locked; },
+    get reversing() { return !!stroke && stroke.reversing; },
+    get pull() { return stroke ? Math.max(0, stroke.y * stroke.direction) : 0; },
+    read(deltaY, time, dismissDistance = 128) {
+      if (!deltaY) return null;
+      if (!stroke || time - stroke.time >= idle) {
+        stroke = { y: 0, direction: 0, locked: false, reversing: false, time: time };
+      }
+      stroke.time = time;
+      stroke.reversing = deltaY * stroke.direction < -6;
+      if (stroke.locked) return null;
+      stroke.y += deltaY;
+      if (!stroke.direction && Math.abs(stroke.y) > 10) stroke.direction = Math.sign(stroke.y);
+      if (!stroke.direction || stroke.y * stroke.direction < dismissDistance) return null;
+      stroke.locked = true;
+      return 'dismiss';
+    }
+  };
+}
+
+// Preserve the current exposure while smoothly clearing its red tint on close.
+// Normalizing by the evolving exposure prevents a return-scale animation from
+// briefly increasing the tint when dismissal interrupts early development.
+export function closingTintAt(initialProgress, progress, milliseconds) {
+  const t = Math.max(0, Math.min(1, milliseconds / 220));
+  const tint = developmentAt(progress).tint;
+  const remaining = developmentAt(initialProgress).tint * (1 - t * t * (3 - 2 * t));
+  return tint > 0 ? Math.min(1, remaining / tint) : 0;
+}
+
+// Shadows emerge through the background; a tint can warm only the visible image.
+export function developmentAt(progress) {
+  const smooth = (start, end) => {
+    const t = Math.max(0, Math.min(1, (progress - start) / (end - start)));
+    return t * t * (3 - 2 * t);
+  };
+  return {
+    opacity: smooth(0, .22),
+    ink: smooth(.04, .86),
+    intercept: 4 * smooth(0, .92) - 3,
+    tint: smooth(.06, .28) * (1 - smooth(.3, .9)),
+    saturation: .15 + .85 * smooth(.5, 1)
+  };
+}
+
+// Mobile prints share a pace. Account for their center-to-center drift so the
+// visible gap stays constant, regardless of their heights or scroll position.
+export function parallaxGap(first, second, gap) {
+  const speed = first.speed;
+  return (gap + speed * (first.height + second.height) * .5) / (1 - speed);
+}
+
+export function transitionPlans(before, after, viewport) {
+  const visible = rect => rect.bottom > -80 && rect.top < viewport + 80;
+  const plans = before.map(function(first, index) {
+    const last = after[index];
+    const from = visible(first);
+    const to = visible(last);
+    const kind = from && to ? 'move' : from ? 'exit' : to ? 'enter' : 'skip';
+    return { index: index, first: first, last: last, kind: kind };
+  }).filter(plan => plan.kind !== 'skip');
+  return plans.sort((a, b) => a.last.top - b.last.top || a.last.left - b.last.left);
+}
