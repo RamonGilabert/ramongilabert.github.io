@@ -68,9 +68,33 @@ for (const width of [390, 744, 834, 1024, 1194, 1366]) {
   assert.equal(gallery.viewport, gallery.window.innerHeight);
 
   const older = fixture(width, true, false);
-  assert.ok(older.photographs.every(photo => photo.speed === 0 && !photo.nativeParallax));
+  assert.ok(older.photographs.every(photo => photo.speed > 0 && !photo.nativeParallax));
+  assert.deepEqual(older.photographs.map(photo => photo.speed), fixture(width, true).photographs.map(photo => photo.speed),
+    'Unsupported scroll timelines must not remove or weaken the parallax.');
+  const initial = older.photographs.map(photo => photo.drift);
+  const originalTransforms = older.photographs.map(photo => photo.element.style.transform);
+  older.room.getBoundingClientRect = () => { throw new Error('Scrolling must not measure layout.'); };
+  older.window.scrollY = 100;
+  older.scrollFrame(); older.scrollFrame(); older.scrollFrame();
+  assert.equal(older.frames.size, 1, 'A scroll burst shares one animation frame.');
+  older.flush();
+  assert.equal(older.frames.size, 0, 'The fallback has no idle animation loop.');
+  assert.notEqual(older.photographs[0].element.style.transform, originalTransforms[0]);
+  assert.notEqual(older.photographs[1].element.style.transform, originalTransforms[1]);
+  for (let index = 0; index < 2; index++) {
+    assert.ok(Math.abs(older.photographs[index].drift - initial[index] - 100 * older.photographs[index].speed) < 1e-8,
+      'Nearby prints keep their exact relative speeds on older touch browsers.');
+  }
+  const settledTransforms = older.photographs.map(photo => photo.element.style.transform);
+  older.window.innerHeight -= 100;
+  older.resize();
+  assert.equal(older.layouts, 1);
+  assert.equal(older.cancellations, undefined);
+  assert.deepEqual(older.photographs.map(photo => photo.element.style.transform), settledTransforms,
+    'Toolbar movement does not interrupt the fallback or reset its image transforms.');
+  older.reducedMotion.matches = true;
   older.scrollFrame();
-  assert.equal(older.frames.size, 0, 'Older touch browsers retain native scrolling without a JS parallax fallback.');
+  assert.equal(older.frames.size, 0, 'Reduced motion still skips touch parallax.');
 }
 
 // Modern desktop browsers use the same parallax geometry; their remaining
@@ -93,4 +117,4 @@ assert.notEqual(legacy.photographs[0].element.style.transform, original);
 desktop.reducedMotion.matches = true;
 desktop.layout();
 assert.ok(desktop.photographs.every(photo => photo.speed === 0 && !photo.nativeParallax));
-console.log('Scrolling checks passed: tablet widths, native motion, toolbar stability, real resize, desktop fallback, and reduced motion.');
+console.log('Scrolling checks passed: tablet widths, native motion, touch fallback with distinct speeds, toolbar stability, real resize, desktop fallback, and reduced motion.');

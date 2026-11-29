@@ -246,7 +246,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
       photo.column = column;
       photo.span = span;
       photo.width = grid ? (roomWidth - gap * (count - 1)) / count : unit * span + gap * (span - 1);
-      photo.speed = grid || list || reducedMotion.matches || (mobile || touchInput.matches) && !scrollTimeline ? 0 :
+      photo.speed = grid || list || reducedMotion.matches ? 0 :
         mobile ? mobileSpeeds[index % mobileSpeeds.length] : columnSpeeds[Math.min(3, Math.floor(column / 3))];
       photo.element.style.width = photo.width + 'px';
       photo.image.sizes = Math.ceil(photo.width) + 'px';
@@ -325,9 +325,9 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
   }
 
   function scrollFrame() {
-    // Touch galleries have no rail to update. The browser owns their scrolling
-    // and parallax at every width, including iPad landscape and split view.
-    if (!touchInput.matches && window.innerWidth > 700) requestFrame();
+    // Native timelines need no JS updates on touch screens. Older browsers
+    // still get the same parallax, in one frame shared by all nearby prints.
+    if (!scrollTimeline && !reducedMotion.matches || !touchInput.matches && window.innerWidth > 700) requestFrame();
   }
 
   function driftAt(photo, scroll) {
@@ -354,6 +354,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
       if (!photo.nativeParallax) paint(photo);
     });
 
+    if (touchInput.matches || window.innerWidth <= 700) return;
     let current = 0;
     places.forEach(function(place, index) {
       const photo = photographs[place.index];
