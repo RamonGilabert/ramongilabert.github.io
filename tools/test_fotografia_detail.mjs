@@ -433,6 +433,78 @@ for (const height of [667, 844, 1194]) {
   pull.photographs = originalPhotos;
 }
 
+// Programmatic gallery scrolling can disturb iOS client coordinates in queued
+// touch events. Screen movement still describes the finger correctly. Exercise
+// all three real pointer listeners, with a covered-page scroll on the third tap.
+{
+  const prepare = source.match(/  function prepareGallery\(index\) \{[\s\S]*?\n  \}/)[0];
+  const point = source.match(/  function gesturePoint\(event\) \{[\s\S]*?\n  \}/)?.[0] || '';
+  const listeners = ['pointerdown', 'pointermove', 'pointerup'].map(type =>
+    source.match(new RegExp("  stage.addEventListener\\('" + type + "', function\\(event\\) \\{[\\s\\S]*?\\n  \\}\\);"))[0]).join('\n');
+  const handlers = {};
+  let preparations = 0, pageShift = 0;
+  const phone = {
+    photographs: Array.from({ length: 10 }, () => ({ ratio: .75 })),
+    position: spring(4), zoom: spring(1), pullX: spring(0), y: spring(0), shade: spring(1), press: spring(1), fade: spring(1),
+    ink: spring(1), caption: spring(1),
+    pointer: null, selected: 4, closing: false, returning: false, dismissed: false,
+    coverStarted: -1, stride: 414, height: 844,
+    dialog: { open: true, style: { top: '1000px' } },
+    window: { scrollY: 1000, visualViewport: { scale: 1 } },
+    panels: new Map(Array.from({ length: 10 }, (_, index) => [index, { print: { getBoundingClientRect() {
+      return { left: 24, right: 366, top: 200, bottom: 600 };
+    } } }])),
+    stage: { addEventListener(type, handler) { handlers[type] = handler; }, setPointerCapture() {}, hasPointerCapture() { return false; } },
+    trackpad: { reset() {} }, settleWheel() {}, stopScroll() {}, wake() {},
+    ensurePhotoVisible() {
+      if (++preparations === 3) phone.window.scrollY += pageShift;
+      return { left: 24, right: 300, top: 200, bottom: 400, width: 276, height: 200 };
+    },
+    scrollToPhoto(index) { phone.position.target = index; },
+    dismiss() { phone.dismissed = phone.closing = true; },
+    clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
+    sampleVelocity, dismissalOpacity, shouldDismissPull, swipeTarget
+  };
+  vm.createContext(phone);
+  vm.runInContext(pullSources + '\n' + frequencySource + '\n' + prepare + '\n' + point + '\n' + listeners, phone);
+  function event(id, time, dx = 0, dy = 0, clientShift = 0) {
+    return { isPrimary: true, button: 0, pointerId: id, pointerType: 'touch', timeStamp: time,
+      clientX: 160 + dx, clientY: 300 + dy + clientShift,
+      screenX: 160 + dx * phone.window.visualViewport.scale, screenY: 380 + dy * phone.window.visualViewport.scale,
+      target: { closest() { return null; } }, preventDefault() {} };
+  }
+  for (const direction of [-1, 1]) for (const shift of [-700, 700]) for (const scale of [1, 2]) for (const shiftedEvent of ['move', 'release', 'both']) {
+    preparations = 0; pageShift = shift;
+    phone.closing = phone.dismissed = false;
+    phone.window.scrollY = 1000; phone.window.visualViewport.scale = scale;
+    phone.reset(phone.position, 4); phone.reset(phone.zoom, 1);
+    phone.reset(phone.pullX, 0); phone.reset(phone.y, 0); phone.reset(phone.shade, 1);
+    for (let flick = 0; flick < 3; flick++) {
+      const time = flick * 90, id = flick + 1, intended = phone.position.target, origin = phone.position.value;
+      phone.selected = Math.round(phone.position.value);
+      handlers.pointerdown(event(id, time));
+      handlers.pointermove(event(id, time + 8, direction * 8, 2, flick === 2 && shiftedEvent !== 'release' ? shift : 0));
+      handlers.pointermove(event(id, time + 20, direction * 45, 16));
+      handlers.pointerup(event(id, time + 36, direction * 90, 26, flick === 2 && shiftedEvent !== 'move' ? shift : 0));
+      assert.equal(phone.dismissed, false, `Mobile flick ${flick + 1} cannot treat a ${shift}px page scroll as finger movement.`);
+      assert.equal(phone.position.target, intended - direction);
+      assert.ok(Math.abs((origin - phone.position.value) * phone.stride - direction * 90) < 1e-9,
+        'Physical screen travel maps back to the same CSS distance, including when zoomed.');
+      assert.equal(phone.y.value, 0, 'Page movement never gives a sideways swipe a vertical offset.');
+      for (const state of [phone.position, phone.zoom, phone.pullX, phone.y, phone.shade]) advanceSpring(state, .054, phone.frequency(state));
+    }
+    assert.equal(phone.window.scrollY, 1000 + shift, 'The gallery still prepares its offscreen destination on finger-down.');
+    assert.equal(phone.dialog.style.top, phone.window.scrollY + 'px', 'The visible layer stays anchored during preparation.');
+    preparations = 2;
+    handlers.pointerdown(event(4, 300));
+    handlers.pointermove(event(4, 312, 12, 20, shift));
+    handlers.pointerup(event(4, 328, 30, 80, -shift));
+    assert.equal(phone.dismissed, true, 'A real downward flick still dismisses after gallery repositioning.');
+    assert.equal(phone.y.value, 80);
+    assert.equal(phone.pullX.value, 30, 'Deliberate diagonal movement keeps both components of the finger\'s pull.');
+  }
+}
+
 pullDismisses(844, [[12, 8]], 14);
 pull.reset(pull.y, 0); pull.reset(pull.pullX, 0);
 pull.closing = pull.returning = pull.dismissed = false;

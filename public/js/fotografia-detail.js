@@ -696,8 +696,20 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (dialog.open && !closing && event.cancelable) event.preventDefault();
   }, { passive: false });
 
+  function gesturePoint(event) {
+    const screen = pointer.screen;
+    if (!screen) return { x: event.clientX, y: event.clientY };
+    // Preparing the gallery and moving Safari's bars can shift client coords.
+    // Follow the finger on the screen, in the viewport captured at touch-down.
+    return { x: pointer.x + (event.screenX - screen.x) / screen.scale,
+      y: pointer.y + (event.screenY - screen.y) / screen.scale };
+  }
+
   stage.addEventListener('pointerdown', function(event) {
     if (event.target.closest('.detail-ui') || !event.isPrimary || event.button !== 0 || !dialog.open || closing) return;
+    const point = { x: event.clientX, y: event.clientY };
+    const screen = event.pointerType === 'touch' && Number.isFinite(event.screenX) && Number.isFinite(event.screenY) ?
+      { x: event.screenX, y: event.screenY, scale: window.visualViewport?.scale || 1 } : null;
     if (pointer) endGesture(event.timeStamp, true);
     settleWheel();
     trackpad.reset();
@@ -706,16 +718,21 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     stopScroll();
     prepareGallery(clamp(Math.round(position.value), 0, photographs.length - 1));
     const print = panels.get(selected).print.getBoundingClientRect();
-    const outside = event.clientX < print.left || event.clientX > print.right || event.clientY < print.top || event.clientY > print.bottom;
-    beginGesture(event.clientX, event.clientY, event.timeStamp, event.pointerId, event.pointerType, intended);
+    const outside = point.x < print.left || point.x > print.right || point.y < print.top || point.y > print.bottom;
+    beginGesture(point.x, point.y, event.timeStamp, event.pointerId, event.pointerType, intended);
+    pointer.screen = screen;
     pointer.background = outside;
     stage.setPointerCapture(event.pointerId);
   });
   stage.addEventListener('pointermove', function(event) {
-    if (pointer && pointer.id === event.pointerId) moveGesture(event.clientX, event.clientY, event.timeStamp);
+    if (!pointer || pointer.id !== event.pointerId) return;
+    const point = gesturePoint(event);
+    moveGesture(point.x, point.y, event.timeStamp);
   });
   stage.addEventListener('pointerup', function(event) {
-    if (pointer && pointer.id === event.pointerId) endGesture(event.timeStamp, false, event.clientX, event.clientY);
+    if (!pointer || pointer.id !== event.pointerId) return;
+    const point = gesturePoint(event);
+    endGesture(event.timeStamp, false, point.x, point.y);
   });
   stage.addEventListener('pointercancel', function(event) {
     if (pointer && pointer.id === event.pointerId) endGesture(event.timeStamp, true);
