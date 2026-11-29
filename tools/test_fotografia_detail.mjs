@@ -204,4 +204,36 @@ for (let time = 16; time <= 640; time += 16) {
   previous = opacity;
 }
 assert.ok(previous > .99);
+
+// Preserve the gallery's scroll position without clipping the document. Touch
+// and wheel already belong to the dialog; keyboard scrolling must also stay put.
+const keySource = source.match(/  document.addEventListener\('keydown', function\(event\) \{[\s\S]*?\n  \}\);/)?.[0];
+assert.ok(keySource);
+const keyboard = { dialog: { open: true }, opening: false,
+  document: { addEventListener(type, listener) { keyboard.press = listener; } } };
+vm.createContext(keyboard);
+vm.runInContext(keySource, keyboard);
+function keyEvent(key, target = 'stage') {
+  return { key, prevented: false, preventDefault() { this.prevented = true; },
+    target: { closest(selector) {
+      if (target === 'input' && selector.includes('input')) return {};
+      if (target === 'button' && selector.startsWith('button')) return {};
+      return null;
+    } } };
+}
+for (const key of ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']) {
+  const event = keyEvent(key);
+  keyboard.press(event);
+  assert.equal(event.prevented, true, key + ' must not move the gallery behind an open detail.');
+}
+const buttonSpace = keyEvent(' ', 'button');
+keyboard.press(buttonSpace);
+assert.equal(buttonSpace.prevented, false, 'Space can still activate the Close button.');
+const inputSpace = keyEvent(' ', 'input');
+keyboard.press(inputSpace);
+assert.equal(inputSpace.prevented, false, 'Editable controls retain their native input behavior.');
+keyboard.dialog.open = false;
+const pageDown = keyEvent('PageDown');
+keyboard.press(pageDown);
+assert.equal(pageDown.prevented, false, 'The closed gallery scrolls normally.');
 console.log('Detail checks passed: interruption, last-tap-wins decoding, immediate caption returns, unclipped placement, and progressive lightbox titles.');

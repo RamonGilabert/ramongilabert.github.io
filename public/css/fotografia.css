@@ -102,7 +102,8 @@ figcaption span { transition: opacity 500ms ease-in-out; }
 
 /* MARK: - A closer look */
 
-html.has-detail { overflow: hidden; }
+/* Keep the gallery painting behind Safari's floating toolbar during return. */
+html.has-detail { overscroll-behavior: none; }
 html:has(.detail[open]) .print:not(.is-opening)::after { opacity: 0; transform: none; transition: none; }
 html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: none; transition: none; }
 .print.is-opening::after { opacity: var(--opening-red); transform: none; transition: none; }
@@ -125,6 +126,7 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
   background: transparent;
   overflow: hidden;
   overscroll-behavior: contain;
+  touch-action: none;
 }
 .detail[data-background='black'] { --detail-paper: #000; --detail-ink: rgba(247, 247, 245, .5); }
 .detail::backdrop { background: transparent; }

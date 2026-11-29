@@ -734,6 +734,13 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing ||
       event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
     const key = event.key.toLowerCase();
+    // The dialog handles touch and wheel input. Stop keyboard page scrolling
+    // here too, without turning the whole gallery into a viewport-sized clip.
+    if (dialog.open && ['arrowup', 'arrowdown', 'pageup', 'pagedown', 'home', 'end', ' '].includes(key) &&
+      !(key === ' ' && event.target.closest('button, [role="button"]'))) {
+      event.preventDefault();
+      return;
+    }
     if (key === 'escape' && opening) { event.preventDefault(); dismiss(); }
     if (key === 'b' && !event.repeat) {
       event.preventDefault();
