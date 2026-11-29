@@ -61,7 +61,10 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function frequency(state) {
-    if (closing && (state === shade || returning && (state === zoom || state === y || state === pullX))) return 16;
+    const geometry = state === zoom || state === y || state === pullX;
+    if (closing && (state === shade || returning && geometry)) return touchInput.matches ? 13 : 16;
+    // Keep the photo and its cover at one relaxed pace on touch screens.
+    if (touchInput.matches && (geometry || state === shade)) return 18;
     return state === press ? 38 : state === position ? 16 : state === fade ? 20 : state === zoom ? 26 : state === y || state === pullX ? 18 :
       state === ink || state === caption ? (state.target ? 12 : 30) : 22;
   }
@@ -416,6 +419,9 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     }
     if (y.value < 0) { y.value = 0; y.velocity = 0; }
     if (shade.value < 0 || shade.value > 1) { shade.value = clamp(shade.value, 0, 1); shade.velocity = 0; }
+    // Let the return approach the grid before its stationary title fades in.
+    // Keep this in the spring loop so a fresh opening cancels it immediately.
+    if (closing && now - closingStarted >= 120 && (!returning || zoom.value < .6)) revealReturnedCaption();
     render(now);
     if (closing && shade.value < .003 && (returning ? zoom.value === 0 && y.value === 0 && pullX.value === 0 && Math.abs(position.value - position.target) < .001 : fade.value < .002)) {
       dialog.close();
@@ -595,9 +601,6 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       source.style.visibility = '';
       source.style.opacity = '0';
     }
-    // The caption stays in the gallery layout. Only its opacity changes, from
-    // the committed dismissal onward; an unfinished pull keeps it hidden.
-    revealReturnedCaption();
     releaseDialog();
     wake();
   }

@@ -209,7 +209,7 @@ openingContext.y.value = 150;
 assert.equal(firstCaption.classList.contains('is-detail-caption'), true, 'An unfinished pull keeps its own gallery title hidden.');
 openingContext.closing = openingContext.returning = true;
 openingContext.revealReturnedCaption();
-assert.equal(firstCaption.classList.contains('is-detail-caption'), false, 'The committed return starts the fade immediately.');
+assert.equal(firstCaption.classList.contains('is-detail-caption'), false, 'Revealing a title starts its stationary fade.');
 assert.deepEqual(firstCaption.style, {}, 'The caption stays at its gallery position; no transform follows the photo.');
 openingContext.y.value = 0;
 
@@ -269,7 +269,7 @@ const captionContext = {
   position: spring(1), zoom: spring(.04), pullX: spring(0), y: spring(1), shade: spring(.2), fade: spring(1),
   ink: spring(0), caption: spring(0), press: spring(1), described: 1, states: [],
   pointer: null, wheelDragging: false, frame: 0, previousTime: 0, height: 844,
-  coverStarted: -1, revealStarted: -1, reducedMotion: { matches: false },
+  coverStarted: -1, revealStarted: -1, closingStarted: 0, reducedMotion: { matches: false }, touchInput: { matches: true },
   window: { dispatchEvent() {} }, CustomEvent: class {},
   clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
   restoreSource() { if (captionContext.source) captionContext.source.style.visibility = ''; captionContext.source = null; },
@@ -289,12 +289,25 @@ captionContext.selectPhoto(1);
 assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail-caption'), true);
 assert.equal(captionContext.photographs[0].print.style.visibility, '');
 captionContext.closing = true;
-captionContext.revealReturnedCaption();
 captionContext.step(16);
+assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail-caption'), true,
+  'The grid title waits through the beginning of dismissal.');
+captionContext.zoom.value = .8;
+captionContext.step(128);
+assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail-caption'), true,
+  'Elapsed time alone cannot reveal a title while the photo is still far from its grid size.');
+captionContext.zoom.value = .4;
+captionContext.step(144);
 assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail-caption'), false,
-  'The title is already returning while the photo and backdrop are settling.');
+  'The stationary title fades in as the returning photo approaches the grid.');
+captionContext.holdReturnedCaption(1);
+captionContext.closing = false;
+captionContext.step(160);
+assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail-caption'), true,
+  'Reopening cancels the delayed return fade without a stale timer revealing the title.');
+captionContext.closing = true;
 captionContext.zoom.value = captionContext.y.value = captionContext.shade.value = 0;
-captionContext.step(32);
+captionContext.step(176);
 assert.equal(captionContext.closed, true);
 assert.equal(captionContext.finished, true, 'Cleanup finishes in the return frame, before another input task.');
 assert.equal(captionContext.returnedCaption, null);
@@ -331,7 +344,7 @@ const pull = {
   closing: false, returning: false, nativeScroll: false, wheelDragging: false,
   height: 844, stride: 414, frame: 0, previousTime: 0,
   openingEffect: 'page', exposureIndex: 0, described: 0, coverStarted: -1, revealStarted: -1,
-  reducedMotion: { matches: false }, advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull, swipeTarget,
+  reducedMotion: { matches: false }, touchInput: { matches: true }, advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull, swipeTarget,
   clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
   stage: { hasPointerCapture: () => false },
   stopScroll() {}, wake() {}, render() {}, requestAnimationFrame() { return 1; },
@@ -472,7 +485,7 @@ for (const height of [667, 844, 1194]) {
     position: spring(4), zoom: spring(1), pullX: spring(0), y: spring(0), shade: spring(1), press: spring(1), fade: spring(1),
     ink: spring(1), caption: spring(1),
     pointer: null, selected: 4, origin: { index: 4 }, closing: false, returning: false, dismissed: false,
-    coverStarted: -1, stride: 414, height: 844,
+    coverStarted: -1, stride: 414, height: 844, touchInput: { matches: true },
     dialog: { open: true, style: { top: '1000px' } },
     window: { scrollY: 1000, visualViewport: { scale: 1 } },
     panels: new Map(Array.from({ length: 10 }, (_, index) => [index, { print: { getBoundingClientRect() {
@@ -545,7 +558,29 @@ assert.ok(pull.frequency(pull.zoom) < openingFrequency, 'The return has a looser
 assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.y), 'Scale and offset share the soft return pace.');
 assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.pullX));
 assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.shade), 'The background returns with the photo, without a slow tail.');
-assert.ok(openingFrequency >= 20, 'Opening responds faster than the previous 15/s spring.');
+const returnFrequency = pull.frequency(pull.zoom);
+pull.touchInput.matches = false;
+assert.ok(returnFrequency < pull.frequency(pull.zoom), 'Touch dismissal is softer than the desktop return.');
+pull.closing = pull.returning = false;
+assert.ok(openingFrequency < pull.frequency(pull.zoom), 'Touch opening is softer than the desktop opening.');
+pull.touchInput.matches = true;
+assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.shade), 'The mobile opening cover follows the photo at the same pace.');
+for (const fps of [30, 60, 120]) {
+  const opening = { value: 0, velocity: 0, target: 1 };
+  const returning = { value: 1, velocity: 0, target: 0 };
+  for (let frame = 1; frame <= fps; frame++) {
+    advanceSpring(opening, 1 / fps, openingFrequency);
+    advanceSpring(returning, 1 / fps, returnFrequency);
+    assert.ok(opening.value >= 0 && opening.value <= 1 && returning.value >= 0 && returning.value <= 1,
+      'The softer mobile springs remain bounded at every refresh rate.');
+    if (frame === Math.round(fps * .2)) {
+      assert.ok(opening.value > .8 && opening.value < .95, 'Opening leaves room for a softer landing without feeling delayed.');
+      assert.ok(returning.value > .2 && returning.value < .35, 'Dismissal keeps a gentler pace than opening.');
+    }
+  }
+  assert.equal(opening.value, 1);
+  assert.equal(returning.value, 0);
+}
 
 // A partially offscreen thumbnail must be reachable without the stage clipping
 // the return. Exercise the real renderer before/after moving its existing node,
@@ -580,7 +615,7 @@ const returnContext = {
   returnPanel: null, nativeScroll: false, closing: true, returning: true, pointer: null, wheelDragging: false,
   position: spring(2.2, -.4), pullX: spring(22, 180), y: spring(150, -60), zoom: spring(.3, -.2), press: spring(1),
   shade: spring(.4), fade: spring(1), ink: spring(0), caption: spring(0),
-  width: 390, height: 700, stride: 414, exposureIndex: -1, revealStarted: -1,
+  width: 390, height: 700, stride: 414, exposureIndex: -1, revealStarted: -1, touchInput: { matches: true },
   origin: { index: 2, rect: { left: 90, top: 650, width: 250, height: 187.5, bottom: 837.5 } },
   window: { scrollY: 421 }, settings: { red: false },
   photographs: Array.from({ length: 5 }, () => ({ ratio: .75, print: galleryPrint() })),
@@ -716,7 +751,7 @@ returnContext.restoreReturn();
     const before = returnBounds();
     const horizontalVelocity = returnContext.pullX.velocity - returnContext.position.velocity * returnContext.stride;
     returnContext.dismiss();
-    assert.equal(returnContext.captionHidden, false, 'The committed dismissal starts the stationary caption fade.');
+    assert.equal(returnContext.captionHidden, true, 'The committed dismissal holds the title for its later stationary fade.');
     returnContext.render(100);
     const after = returnBounds();
     for (const key of ['left', 'bottom', 'width']) assert.ok(Math.abs(after[key] - before[key]) < 1e-9,
