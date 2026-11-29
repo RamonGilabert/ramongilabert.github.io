@@ -8,6 +8,7 @@ Use --check to verify generated documents without writing anything.
 import argparse
 from html import escape
 import json
+import math
 from pathlib import Path
 import re
 import sys
@@ -104,6 +105,15 @@ def set_meta(document, attribute, key, value):
                   document, count=1, flags=re.I)
 
 
+def photo_description(photo):
+    latitude, longitude = photo.get('latitude'), photo.get('longitude')
+    coordinates = ''
+    if all(type(value) in (int, float) and math.isfinite(value) for value in (latitude, longitude)):
+        coordinates = f'{latitude:.6f}, {longitude:.6f}'
+    location = photo.get('location') or photo.get('city') or photo.get('country')
+    return ' · '.join(part for part in (location, coordinates, photo.get('lens')) if part)
+
+
 def route_document(template, photo):
     """Keep the gallery intact while giving this URL its own static preview."""
     if len(re.findall(r'<head\b[^>]*>', template, re.I)) != 1:
@@ -123,7 +133,7 @@ def route_document(template, photo):
     width, height = jpeg_dimensions(GALLERY / 'share' / (photo['id'] + '.jpg'))
     location = photo.get('location') or photo.get('city') or photo.get('country') or 'Fotografia'
     title = location + ' — Ramon Gilabert'
-    description = photo.get('alt') or photo.get('locationDescription') or location
+    description = photo_description(photo)
     for attribute, key, value in [
         ('name', 'description', description),
         ('property', 'og:title', title),
@@ -151,16 +161,22 @@ def generate(check=False):
     photos = json.loads(MANIFEST.read_text(encoding='utf-8'))
     assigned = number_photos(photos)
     template = (GALLERY / 'index.html').read_text(encoding='utf-8')
+    # The gallery share image contains permanent photos 1 and 2, in that order.
+    by_number = {photo['number']: photo for photo in photos}
+    gallery_alt = ' | '.join(filter(None, (photo_description(by_number[n]) for n in (1, 2) if n in by_number)))
+    template = set_meta(template, 'property', 'og:image:alt', gallery_alt)
+    template = set_meta(template, 'name', 'twitter:image:alt', gallery_alt)
     # Validate every document before changing the manifest or filesystem.
     documents = [(GALLERY / str(photo['number']) / 'index.html', route_document(template, photo))
                  for photo in photos]
+    documents.append((GALLERY / 'index.html', template))
     outdated = [path for path, document in documents
                 if not path.is_file() or path.read_text(encoding='utf-8') != document]
     if check:
         if assigned or outdated:
             raise ValueError(str(assigned) + ' photos need numbers; ' + str(len(outdated)) +
                              ' route documents need regeneration. Run python3 tools/generate_photo_routes.py.')
-        print('Verified ' + str(len(documents)) + ' permanent photo routes.')
+        print('Verified ' + str(len(photos)) + ' permanent photo routes.')
         return
     if assigned:
         MANIFEST.write_text(json.dumps(photos, ensure_ascii=False, indent=2, allow_nan=False) + '\n', encoding='utf-8')
@@ -168,7 +184,7 @@ def generate(check=False):
         if path in outdated:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(document, encoding='utf-8')
-    print('Generated ' + str(len(documents)) + ' photo routes; assigned ' + str(assigned) + ' new permanent numbers.')
+    print('Generated ' + str(len(photos)) + ' photo routes; assigned ' + str(assigned) + ' new permanent numbers.')
 
 
 if __name__ == '__main__':

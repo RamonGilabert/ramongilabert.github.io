@@ -53,4 +53,5 @@ The `Publish portfolio` GitHub Actions workflow publishes `public/` after a push
 to `master`. In repository Settings → Pages, select **GitHub Actions** as the
 source. Numbered photo pages are checked before deployment.
 
-Ramon approved this version for production testing on November 28, 2026.
+Publish requested Fotografia changes to gilabert.design automatically after the checks pass.
+Ramon authorized this workflow on November 29, 2026.

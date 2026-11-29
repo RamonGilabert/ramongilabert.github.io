@@ -49,7 +49,7 @@ class PhotoMetadataTests(unittest.TestCase):
         image = routes.ORIGIN + '/fotografia/share/' + photo['id'] + '.jpg'
         url = routes.ORIGIN + '/fotografia/' + str(photo['number'])
         title = photo['location'] + ' — Ramon Gilabert'
-        description = photo['alt']
+        description = f"{photo['location']} · {photo['latitude']:.6f}, {photo['longitude']:.6f} · {photo['lens']}"
         dimensions = routes.jpeg_dimensions(routes.GALLERY / 'share' / (photo['id'] + '.jpg'))
         self.assertEqual(head.bases, ['/fotografia/'])
         self.assertEqual(head.canonical, [url])
@@ -89,11 +89,11 @@ class PhotoMetadataTests(unittest.TestCase):
 
     def test_titles_and_descriptions_escape_html_without_losing_text(self):
         photo = {**self.photos[0], 'location': 'Harbor & "Bay" <North>',
-                 'alt': 'A "stone" & a bird\'s shadow <at dusk>.'}
+                 'lens': 'Lens "A" & maker\'s mark <50mm>'}
         document = routes.route_document(self.template, photo)
         self.assert_preview(document, photo)
         self.assertIn('Harbor &amp; &quot;Bay&quot; &lt;North&gt;', document)
-        self.assertIn('A &quot;stone&quot; &amp; a bird&#x27;s shadow &lt;at dusk&gt;.', document)
+        self.assertIn('Lens &quot;A&quot; &amp; maker&#x27;s mark &lt;50mm&gt;', document)
 
     def test_gallery_keeps_its_own_large_preview(self):
         head = Head(self.template)
@@ -102,6 +102,11 @@ class PhotoMetadataTests(unittest.TestCase):
         self.assertEqual(head.meta['og:url'], [routes.ORIGIN + '/fotografia/'])
         self.assertEqual(head.meta['og:image'], [image])
         self.assertEqual(head.meta['twitter:image'], [image])
+        gallery_alt = ('Valley Gallery, Naoshima · 34.447899, 133.989434 · Summicron-M 90mm f/2 | '
+                       'Hiroshi Sugimoto Gallery, Naoshima · 34.448607, 133.993964 · Summicron-M 90mm f/2')
+        self.assertEqual(head.meta['og:image:alt'], [gallery_alt])
+        self.assertEqual(head.meta['twitter:image:alt'], [gallery_alt])
+        self.assertEqual(head.meta['og:description'], ['Freezing time. Photographs from travels and experiences.'])
         self.assertEqual(head.meta['twitter:card'], ['summary_large_image'])
         self.assertEqual(head.meta['og:image:width'], ['1200'])
         self.assertEqual(head.meta['og:image:height'], ['630'])
