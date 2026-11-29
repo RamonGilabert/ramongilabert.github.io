@@ -1,6 +1,7 @@
 import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, closingTintAt } from './fotografia-motion.js?v=45';
 import { createExposure } from './photographic.js?v=45';
 import { settings } from './site.js?v=45';
+import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=1';
 
 // One spring loop owns the photograph and its presentation. Browsers without
 // wheel momentum phases can fall back to their native horizontal scroller.
@@ -72,9 +73,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   function measure() {
     settleWheel();
-    width = dialog.clientWidth;
-    height = dialog.clientHeight;
-    edge = width <= 700 ? 24 : Math.min(88, Math.max(24, width * .046));
+    ({ width, height, edge, imageTop, imageBottom } = measureLightbox(dialog));
     stride = width + 24;
     // The manifest arrives after this controller is connected. Keep every snap
     // target stable once created; only nearby image contents are recycled.
@@ -90,8 +89,6 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       slot.style.left = index * stride + 'px';
       slot.style.width = width + 'px';
     });
-    imageTop = close.getBoundingClientRect().bottom + 24;
-    imageBottom = Math.max(imageTop + 48, info.getBoundingClientRect().top - 24);
     panels.forEach((panel, index) => fit(panel, index));
     stage.scrollTo({ left: position.value * stride, behavior: 'instant' });
   }
@@ -130,11 +127,8 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   });
 
   function fit(panel, index) {
-    const ratio = photographs[index].ratio;
-    panel.width = Math.min(width - edge * 2, (imageBottom - imageTop) / ratio);
-    const imageHeight = panel.width * ratio;
-    panel.centerY = (imageTop + imageBottom) * .5;
-    panel.print.style.cssText = 'width:' + panel.width + 'px;height:' + imageHeight + 'px;left:' + (width - panel.width) * .5 + 'px;top:' + (panel.centerY - imageHeight * .5) + 'px';
+    Object.assign(panel, fitLightboxPhoto(panel.print, photographs[index].ratio,
+      { width, height, edge, imageTop, imageBottom }));
     panel.developing = true;
   }
 

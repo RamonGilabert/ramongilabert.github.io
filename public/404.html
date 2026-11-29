@@ -9,30 +9,34 @@
     <link rel='preload' href='/fonts/Graphik-Regular-Web.woff2' as='font' type='font/woff2' crossorigin>
     <link rel='stylesheet' href='/css/site.css?v=45'>
     <link rel='stylesheet' href='/css/fotografia.css?v=45'>
+    <script src='/js/not-found.js?v=2' type='module'></script>
     <title>Not Found — Ramon Gilabert</title>
     <style>
-      .not-found-menu {
-        position: absolute;
-        top: max(32px, calc(env(safe-area-inset-top) + 16px));
-        right: var(--edge);
-        font-size: 16px;
-        line-height: 1.35;
-      }
-      .not-found-menu h1 { margin: 0 0 4px; font: inherit; }
-      .not-found-menu a { display: block; width: max-content; padding: 2px 0; transition: color 180ms ease; }
-      .not-found-menu a:is(:hover, :focus-visible) { color: var(--ink); }
-      @media (max-width: 700px) { .not-found-menu { font-size: 14px; } }
+      .not-found .detail-stage { overflow: hidden; touch-action: auto; }
+      .not-found .detail-close { visibility: hidden; pointer-events: none; }
+      .not-found .detail-info h1 { margin: 0 0 4px; font: inherit; }
+      .not-found .detail-info a { pointer-events: auto; transition: color 180ms ease; }
+      .not-found .detail-info a:is(:hover, :focus-visible) { color: var(--ink); }
+      .not-found.is-loading .detail-image,
+      .not-found.is-loading .detail-info { opacity: 0; }
     </style>
+    <noscript><style>.not-found.is-loading .detail-info { opacity: 1; }</style></noscript>
   </head>
-  <body>
+  <body class='not-found is-loading'>
     <main class='detail'>
       <div class='detail-background' aria-hidden='true'></div>
-      <div class='not-found-menu'>
-        <h1>Not Found</h1>
-        <nav aria-label='Site navigation'>
-          <a href='/'>Ramon Gilabert</a>
-          <a href='/fotografia/'>Fotografia</a>
-        </nav>
+      <div class='detail-stage'>
+        <div class='detail-panel'>
+          <div class='detail-print'><img class='detail-image' alt='' decoding='async' draggable='false'></div>
+        </div>
+        <div class='detail-ui'>
+          <span class='detail-close' aria-hidden='true'>&nbsp;</span>
+          <nav class='detail-info' aria-label='Site navigation'>
+            <h1>Not Found</h1>
+            <p><a href='/'>Ramon Gilabert</a></p>
+            <p><a href='/fotografia/'>Fotografia</a></p>
+          </nav>
+        </div>
       </div>
     </main>
   </body>
