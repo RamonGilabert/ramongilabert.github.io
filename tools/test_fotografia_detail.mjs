@@ -24,7 +24,7 @@ const context = {
   dialog: { open: true },
   panels: new Map([[0, { print: { getBoundingClientRect: () => ({ left: 24, right: 340, top: 200, bottom: 500 }) } }]]),
   clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
-  cancelReturnedCaption() {}, select() {}, wake() {}, settleWheel() {}, stopScroll() {},
+  holdReturnedCaption() {}, select() {}, wake() {}, settleWheel() {}, stopScroll() {},
   trackpad: { reset() {} },
   stage: { addEventListener(type, callback) { context.pointerDown = callback; }, setPointerCapture() {} },
   beginGesture() { context.pointer = { background: null }; },
@@ -100,123 +100,92 @@ assert.equal(openingContext.opening, false);
 assert.equal(openingContext.openingEffect, 'page');
 assert.equal(openingContext.handoffs, 1, 'Only the winning tap replaces the old print.');
 
-// Use the actual caption lifecycle with the actual async opener. A new photo
-// used to cancel the old caption's fade in the same turn that started it.
+// Return starts on the first closing frame, rather than after dialog.close().
 function captionElement() {
-  const animations = [];
-  return {
-    animations,
-    opacity() {
-      const active = animations.findLast(animation => !animation.cancelled);
-      return active ? Number(active.keyframes[0].opacity) + active.progress *
-        (Number(active.keyframes[1].opacity) - Number(active.keyframes[0].opacity)) : 1;
-    },
-    animate(keyframes, timing) {
-      let finish;
-      const animation = { keyframes, timing, progress: 0, cancelled: false,
-        finished: new Promise(resolve => { finish = resolve; }),
-        cancel() { this.cancelled = true; },
-        complete() { this.progress = 1; finish(); }
-      };
-      animations.push(animation);
-      return animation;
-    }
-  };
+  const classes = new Set();
+  return { style: {}, classList: { add(name) { classes.add(name); },
+    remove(name) { classes.delete(name); }, contains(name) { return classes.has(name); } } };
 }
-const captionSources = ['holdReturnedCaption', 'revealReturnedCaption', 'handoff'].map(name => {
+const captionSources = ['holdReturnedCaption', 'revealReturnedCaption', 'releaseReturnedCaption',
+  'positionReturnedCaption', 'handoff'].map(name => {
   const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
   assert.ok(body, name);
   return body;
 }).join('\n');
-openingContext.photographs.forEach(photo => { photo.caption = captionElement(); });
+openingContext.photographs.forEach(photo => { photo.caption = captionElement(); photo.ratio = .75; });
 openingContext.returnedCaption = null;
-openingContext.captionFades = new Map();
 openingContext.restoreSource = () => {};
-openingContext.getComputedStyle = element => ({ opacity: String(element.opacity ? element.opacity() : 0), filter: 'none' });
-// Retain this old entry point as a sentinel: invoking it now would reproduce the pop.
-openingContext.cancelReturnedCaption = () => { throw new Error('Opening a photo must not cancel another caption fade.'); };
 vm.runInContext(captionSources, openingContext);
 openingContext.holdReturnedCaption(0);
 const firstCaption = openingContext.photographs[0].caption;
-assert.equal(firstCaption.opacity(), 0);
-openingContext.closing = true;
+assert.equal(firstCaption.classList.contains('is-detail-caption'), true);
+openingContext.origin = { index: 0, rect: { bottom: 488 } };
+openingContext.closing = false;
+openingContext.returning = false;
+openingContext.y.value = 150;
+openingContext.positionReturnedCaption({ centerY: 400, width: 342 }, .95, 0);
+assert.equal(firstCaption.classList.contains('is-detail-caption'), true, 'An unfinished pull keeps its own gallery title hidden.');
+openingContext.closing = openingContext.returning = true;
+openingContext.positionReturnedCaption({ centerY: 400, width: 342 }, .95, 0);
+assert.equal(firstCaption.classList.contains('is-detail-caption'), false, 'The committed return starts the fade immediately.');
+const expectedBottom = 400 + 150 + 342 * .75 * .95 / 2;
+assert.equal(488 + Number(firstCaption.style.translate.split(' ')[1].replace('px', '')), expectedBottom,
+  'The title stays below the returning image instead of being clipped by its bottom edge.');
+openingContext.y.value = 0;
+openingContext.positionReturnedCaption({ centerY: 400, width: 342 }, 1, -40.25);
+assert.equal(firstCaption.style.translate, '0 0px', 'The caption lands in its original place with the photo.');
+
+// The actual async opener cannot cancel or restart the previous CSS fade.
 const replacement = openingContext.openPhoto(1, { keyboard: false });
 pending.get(1)({});
 await replacement;
-const firstFade = firstCaption.animations.at(-1);
-assert.equal(firstFade.cancelled, false);
-assert.equal(firstFade.timing.duration, 640);
-assert.equal(firstCaption.opacity(), 0, 'Handoff begins at zero instead of exposing the resting caption.');
-firstFade.progress = .25;
-assert.equal(firstCaption.opacity(), .25);
+assert.equal(firstCaption.classList.contains('is-detail-caption'), false);
+assert.equal(firstCaption.style.translate, '');
 openingContext.holdReturnedCaption(1);
-assert.equal(firstFade.cancelled, false, 'Holding the next title leaves the previous fade running.');
-openingContext.handoff();
-const secondCaption = openingContext.photographs[1].caption;
-const secondFade = secondCaption.animations.at(-1);
-openingContext.handoff();
-assert.equal(secondCaption.animations.at(-1), secondFade, 'The queued close event cannot restart the fade.');
-
+assert.equal(firstCaption.classList.contains('is-detail-caption'), false);
 openingContext.holdReturnedCaption(0);
-assert.equal(firstCaption.opacity(), 0);
-assert.equal(openingContext.returnedCaption.opacity, '1', 'Reopening mid-fade retains the full resting opacity.');
-firstFade.complete();
-await Promise.resolve();
-assert.equal(firstCaption.opacity(), 0, 'Stale completion cannot reveal a newly held caption.');
+assert.equal(firstCaption.classList.contains('is-detail-caption'), true, 'Reopening holds the title without capturing a partial opacity.');
 openingContext.handoff();
-const repeatedFade = firstCaption.animations.at(-1);
-repeatedFade.progress = .4;
-secondFade.complete();
-await Promise.resolve();
-assert.equal(firstCaption.opacity(), .4, 'Another title finishing cannot interrupt this fade.');
-repeatedFade.complete();
-await Promise.resolve();
-assert.equal(firstCaption.opacity(), 1);
-assert.equal(secondCaption.opacity(), 1);
-assert.equal(openingContext.captionFades.size, 0, 'Completed fades release their animation records.');
-openingContext.reducedMotion.matches = true;
-openingContext.holdReturnedCaption(0);
 openingContext.handoff();
-assert.equal(firstCaption.animations.at(-1).timing.duration, 0);
+assert.equal(firstCaption.classList.contains('is-detail-caption'), false);
+assert.equal(openingContext.returnedCaption, null, 'A queued close cannot restart the fade.');
 
-// The selected gallery caption stays hidden while dragging and throughout the
-// return spring, including its nearly-finished frames. Only the handoff reveals it.
 const selectSource = source.match(/  function select\(index\) \{[\s\S]*?\n  \}/)?.[0];
 const tickSource = source.match(/  function tick\(now\) \{[\s\S]*?\n  \}/)?.[0];
 assert.ok(selectSource && tickSource);
 const captionContext = {
-  photographs: Array.from({ length: 2 }, (_, i) => ({ print: { style: {} }, image: { alt: 'Photo ' + i } })),
+  photographs: Array.from({ length: 2 }, (_, i) => ({ print: { style: {} }, image: { alt: 'Photo ' + i },
+    caption: captionElement(), ratio: .75 })),
   panels: new Map([0, 1].map(i => [i, { image: { complete: true, naturalWidth: 300 } }])),
   selected: -1, source: null, status: {}, dialog: { open: true, close() { captionContext.closed = true; } },
-  openingEffect: 'page', closing: false, returning: true, exposureIndex: 1,
+  openingEffect: 'page', closing: false, returning: true, exposureIndex: 1, returnedCaption: null,
   position: spring(1), zoom: spring(.04), y: spring(1), shade: spring(.2), fade: spring(1),
   ink: spring(0), caption: spring(0), described: 1, states: [],
   pointer: null, wheelDragging: false, frame: 0, previousTime: 0, height: 844,
   coverStarted: -1, revealStarted: -1, reducedMotion: { matches: false },
   window: { dispatchEvent() {} }, CustomEvent: class {},
   clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
-  holdReturnedCaption(i) { captionContext.hiddenCaption = i; },
-  cancelReturnedCaption() { captionContext.hiddenCaption = null; },
   restoreSource() { if (captionContext.source) captionContext.source.style.visibility = ''; captionContext.source = null; },
-  revealReturnedCaption() { captionContext.hiddenCaption = null; },
-  handoff() { captionContext.restoreSource(); captionContext.revealReturnedCaption(); },
-  releaseOpening() {}, render() {}, restoreFocus() {}, requestAnimationFrame() { return 1; }
+  origin: { index: 1, rect: { bottom: 488 } },
+  render() { captionContext.positionReturnedCaption({ centerY: 400, width: 342 }, 1, 0); },
+  releaseOpening() {}, restoreFocus() {}, requestAnimationFrame() { return 1; }
 };
 captionContext.position.target = 1;
 vm.createContext(captionContext);
-vm.runInContext(selectSource + '\n' + tickSource + '\nthis.selectPhoto = select; this.step = tick;', captionContext);
+vm.runInContext(captionSources + '\n' + selectSource + '\n' + tickSource + '\nthis.selectPhoto = select; this.step = tick;', captionContext);
 captionContext.selectPhoto(0);
-assert.equal(captionContext.hiddenCaption, 0);
+assert.equal(captionContext.photographs[0].caption.classList.contains('is-detail-caption'), true);
 captionContext.selectPhoto(1);
-assert.equal(captionContext.hiddenCaption, 1);
+assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail-caption'), true);
 assert.equal(captionContext.photographs[0].print.style.visibility, '');
 captionContext.closing = true;
 captionContext.step(16);
-assert.equal(captionContext.hiddenCaption, 1, 'Nearly returned still means the caption must be hidden.');
+assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail-caption'), false,
+  'The title is already returning while the photo and backdrop are settling.');
 captionContext.zoom.value = captionContext.y.value = captionContext.shade.value = 0;
 captionContext.step(32);
 assert.equal(captionContext.closed, true);
-assert.equal(captionContext.hiddenCaption, null);
+assert.equal(captionContext.returnedCaption, null);
 
 // The lightbox's own title also passes through intermediate opacity values.
 const frequencySource = source.match(/  function frequency\(state\) \{[\s\S]*?\n  \}/)?.[0];
@@ -235,4 +204,4 @@ for (let time = 16; time <= 640; time += 16) {
   previous = opacity;
 }
 assert.ok(previous > .99);
-console.log('Detail checks passed: interruption, last-tap-wins decoding, hidden captions, independent return fades, and progressive lightbox titles.');
+console.log('Detail checks passed: interruption, last-tap-wins decoding, immediate caption returns, unclipped placement, and progressive lightbox titles.');

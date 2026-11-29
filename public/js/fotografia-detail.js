@@ -24,7 +24,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   const track = document.createElement('div');
   track.className = 'detail-track';
   const slots = [];
-  stage.append(track, dialog.querySelector('.detail-ui'));
+  stage.append(track);
   const spring = value => ({ value: value, target: value, velocity: 0 });
   const position = spring(0), y = spring(0), zoom = spring(1), shade = spring(1), press = spring(1);
   const fade = spring(1);
@@ -45,7 +45,6 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   let described = -1, frozenProgress = 1;
   let exposureIndex = -1, exposureRed = 1;
   let returnedCaption = null;
-  const captionFades = new Map();
   let wheelGuard = false, wheelPulling = false, wheelTimer = 0;
   let nativeScroll = false;
   let wheelDragging = false;
@@ -180,33 +179,30 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   function holdReturnedCaption(index) {
     const element = photographs[index].caption;
-    if (returnedCaption?.element === element) return;
-    revealReturnedCaption();
-    const previous = captionFades.get(element);
-    // Reopening a fading caption must retain its full resting opacity, not
-    // capture its half-finished fade as the destination for the next return.
-    returnedCaption = { element: element, opacity: previous?.opacity ?? getComputedStyle(element).opacity,
-      animation: element.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'both' }) };
-    previous?.animation.cancel();
-    captionFades.delete(element);
+    if (returnedCaption !== element) releaseReturnedCaption();
+    returnedCaption = element;
+    element.classList.add('is-detail-caption');
   }
 
   function revealReturnedCaption() {
+    returnedCaption?.classList.remove('is-detail-caption');
+  }
+
+  function releaseReturnedCaption() {
     if (!returnedCaption) return;
-    const current = returnedCaption;
+    revealReturnedCaption();
+    returnedCaption.style.translate = '';
     returnedCaption = null;
-    const hold = current.animation;
-    current.animation = current.element.animate([{ opacity: 0 }, { opacity: current.opacity }],
-      { duration: reducedMotion.matches ? 0 : 640, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'both' });
-    // Install the fade before removing the hold; another photograph can open
-    // without cancelling this caption's independent return to the gallery.
-    captionFades.set(current.element, current);
-    hold.cancel();
-    current.animation.finished.then(function() {
-      if (captionFades.get(current.element) !== current) return;
-      captionFades.delete(current.element);
-      current.animation.cancel();
-    }).catch(function() {});
+  }
+
+  function positionReturnedCaption(panel, scale, dy) {
+    if (!returnedCaption) return;
+    // Keep the whole title below the moving print, rather than letting the
+    // print's bottom edge wipe across the letters as it shrinks into place.
+    const bottom = panel.centerY + y.value + dy + panel.width * photographs[origin.index].ratio * scale * .5;
+    const offset = closing && returning ? Math.max(0, bottom - origin.rect.bottom) : 0;
+    returnedCaption.style.translate = '0 ' + offset + 'px';
+    if (closing) revealReturnedCaption();
   }
 
   // Reveal the actual print in the same frame that removes its modal copy.
@@ -214,7 +210,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function handoff() {
     releaseOpening();
     restoreSource();
-    revealReturnedCaption();
+    releaseReturnedCaption();
   }
 
   function describe(index) {
@@ -228,7 +224,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function select(index) {
     if (index !== selected) {
       restoreSource();
-      revealReturnedCaption();
+      releaseReturnedCaption();
       selected = index;
       const photo = photographs[index];
       status.textContent = (index + 1) + ' of ' + photographs.length + '. ' + photo.image.alt;
@@ -299,6 +295,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
         panel.element.setAttribute('aria-hidden', String(!panel.active));
       }
       panel.print.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + scale + ')';
+      if (index === origin.index) positionReturnedCaption(panel, scale, dy);
       const developing = progress < 1 && index === exposureIndex;
       if (developing || panel.developing) {
         if (developing && !panel.exposure) panel.exposure = createExposure(false, panel.image);
@@ -440,6 +437,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     coverStarted = -1;
     position.target = clamp(Math.round(position.value), 0, photographs.length - 1);
     select(position.target);
+    holdReturnedCaption(position.target);
     zoom.target = shade.target = press.target = fade.target = 1;
     y.target = 0;
     wake();

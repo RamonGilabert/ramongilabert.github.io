@@ -26,6 +26,12 @@ jobs:
       - uses: actions/checkout@v6
       - name: Check permanent photo pages
         run: python3 tools/generate_photo_routes.py --check
+      - name: Check gallery interactions
+        run: |
+          node --check public/js/fotografia-detail.js
+          node tools/test_fotografia_detail.mjs
+          node tools/test_fotografia_links.mjs
+          node tools/test_fotografia_scrolling.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
