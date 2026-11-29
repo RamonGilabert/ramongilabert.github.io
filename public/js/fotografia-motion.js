@@ -26,6 +26,36 @@ export function swipeTarget(position, velocity, start, count) {
   return Math.max(0, Math.min(count - 1, start + direction));
 }
 
+// Direction belongs to the whole wheel gesture, including its inertial tail.
+// A new physical phase can change direction immediately; inertia cannot.
+export function createWheelDirection() {
+  let stroke;
+  return {
+    reset() { stroke = null; },
+    read(dx, dy, momentum) {
+      if (!stroke || stroke.momentum && momentum === false) {
+        if (momentum === true) return null;
+        stroke = { x: 0, y: 0, axis: null, locked: false, momentum: false };
+      }
+      if (momentum === true) {
+        stroke.momentum = true;
+        return stroke.axis;
+      }
+      stroke.x += dx; stroke.y += dy;
+      const horizontal = Math.abs(stroke.x), vertical = Math.abs(stroke.y);
+      if (!stroke.axis && Math.hypot(horizontal, vertical) > 7) {
+        stroke.axis = horizontal >= vertical ? 'x' : 'y';
+      }
+      if (stroke.axis === 'y' && !stroke.locked) {
+        if (horizontal >= 12 && horizontal >= vertical) stroke.axis = 'x';
+        else if (vertical >= 32 && vertical >= horizontal * 1.25) stroke.locked = true;
+      }
+      if (stroke.axis === 'x') stroke.locked = true;
+      return stroke.axis;
+    }
+  };
+}
+
 // The platform's momentum flag separates physical dragging from release.
 // Time measures velocity only; it never decides whether another swipe began.
 export function createWheelSwipe() {

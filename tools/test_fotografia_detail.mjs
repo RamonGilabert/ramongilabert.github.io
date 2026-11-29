@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import { advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull, swipeTarget } from '../public/js/fotografia-motion.js';
+import { advanceSpring, createDismissGesture, createWheelSwipe, createWheelDirection, dismissalOpacity, sampleVelocity, shouldDismissPull, swipeTarget } from '../public/js/fotografia-motion.js';
 import { measureLightbox } from '../public/js/lightbox-layout.js';
 import { connectPressFeedback } from '../public/js/press.js';
 
@@ -410,6 +410,26 @@ for (const height of [667, 844, 1194]) {
   assert.equal(pull.y.value, 10, 'The small vertical offset remains visible at takeover instead of snapping away.');
   assert.equal(pull.y.target, 0, 'That offset eases back through the existing spring.');
   assert.equal(pull.zoom.target, 1, 'Horizontal takeover resumes an interrupted opening.');
+
+  // Retain every spring between strokes, including the small vertical offset
+  // left by thumb roll. Each new flick starts before the last landing finishes.
+  for (const direction of [-1, 1]) {
+    pull.closing = pull.returning = pull.dismissed = false;
+    pull.reset(pull.position, direction === -1 ? 0 : 4); pull.reset(pull.zoom, 1);
+    pull.reset(pull.pullX, 0); pull.reset(pull.y, 0); pull.reset(pull.shade, 1);
+    for (let flick = 0; flick < 3; flick++) {
+      const time = flick * 90, intended = pull.position.target;
+      pull.beginGesture(200, 300, time, flick + 1, 'touch', intended);
+      pull.pointer.background = flick === 2;
+      pull.moveGesture(200 + direction * 2, 309, time + 8);
+      pull.moveGesture(200 + direction * 45, 316, time + 20);
+      pull.endGesture(time + 36, false, 200 + direction * 90, 326);
+      assert.equal(pull.dismissed, false, `Touch flick ${flick + 1} stays in the carousel, even from its background.`);
+      assert.equal(pull.position.target, intended - direction);
+      for (const state of [pull.position, ...pull.states]) advanceSpring(state, .054, pull.frequency(state));
+      assert.notEqual(pull.position.value, pull.position.target, 'The next flick really interrupts a moving photo.');
+    }
+  }
   pull.photographs = originalPhotos;
 }
 
@@ -757,6 +777,72 @@ for (const momentum of [undefined, false]) {
   wheel.input({ momentum, deltaX: 0, deltaY: 80,
     preventDefault() { throw new Error('Fresh scrolling cannot wait for the return spring.'); } });
   assert.equal(wheel.wheelGuard, false);
+}
+
+// Run the actual wheel listener across consecutive physical/inertial phases.
+// A diagonal tail of the third sideways flick must not become a vertical pull.
+{
+  const wheelFunctions = ['reset', 'readPosition', 'stopScroll', 'scrollToPhoto', 'settleVerticalWheel', 'settleWheel', 'finishWheel']
+    .map(name => source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))[0]).join('\n');
+  const sequence = {
+    dialog: { open: true }, pointer: null, closing: false, wheelGuard: false, wheelPulling: false,
+    wheelDragging: false, wheelTimer: 0, nativeScroll: false, coverStarted: -1,
+    width: 390, height: 844, stride: 414,
+    photographs: Array.from({ length: 12 }, () => ({})),
+    position: spring(4), pullX: spring(0), y: spring(0), zoom: spring(1), shade: spring(1), press: spring(1),
+    trackpad: createDismissGesture(), wheelSwipe: createWheelSwipe(), wheelDirection: createWheelDirection(),
+    clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
+    frequency: () => 16, wake() {}, clearTimeout() {}, setTimeout() { return 1; },
+    document: { querySelector() { return null; } },
+    stage: { scrollLeft: 4 * 414, classList: { add() {}, remove() {} }, scrollTo({ left }) { this.scrollLeft = left; } },
+    window: { addEventListener(type, callback) { sequence.input = callback; } },
+    dismiss() { sequence.closing = true; }, resumeClosing() { sequence.closing = false; return true; }
+  };
+  vm.createContext(sequence);
+  vm.runInContext(wheelFunctions + '\n' + wheelSource, sequence);
+  function input(dx, dy, momentum, time) {
+    let prevented = false;
+    sequence.input({ deltaX: dx, deltaY: dy, deltaMode: 0, momentum, timeStamp: time,
+      preventDefault() { prevented = true; }, stopPropagation() {} });
+    advanceSpring(sequence.position, .016, 16);
+    sequence.stage.scrollLeft = sequence.position.value * sequence.stride;
+    return prevented;
+  }
+  for (const direction of [-1, 1]) for (const onset of [false, true]) {
+    sequence.closing = false;
+    sequence.finishWheel();
+    sequence.reset(sequence.position, 4);
+    sequence.stage.scrollLeft = 4 * sequence.stride;
+    for (let flick = 0; flick < 3; flick++) {
+      const time = flick * 60;
+      if (onset) input(2 * direction, 12, false, time);
+      input(60 * direction, 3, false, time + 8);
+      input(45 * direction, 5, false, time + 16);
+      input(2 * direction, flick === 2 ? 120 : 1, true, time + 24);
+      input(direction, flick === 2 ? 80 : 0, true, time + 40);
+      assert.equal(sequence.closing, false, `Wheel flick ${flick + 1} cannot dismiss from its diagonal momentum tail.`);
+      assert.equal(sequence.position.target, 4 + direction * (flick + 1));
+      assert.equal(sequence.y.target, 0, 'A horizontal stroke never pulls the image down.');
+    }
+    input(2, 50, false, 180);
+    input(4, 80, false, 196);
+    input(0, 80, true, 204);
+    assert.equal(sequence.closing, true, 'A fresh deliberate vertical gesture can dismiss immediately after browsing.');
+  }
+
+  sequence.closing = false;
+  sequence.finishWheel();
+  sequence.reset(sequence.position, 4);
+  sequence.stage.scrollLeft = 4 * sequence.stride;
+  for (let flick = 0; flick < 3; flick++) {
+    input(80, 2, undefined, flick * 60);
+    assert.equal(input(1, 160, undefined, flick * 60 + 16), true,
+      'The native-scrolling fallback consumes a sideways gesture\'s vertical tail.');
+    assert.equal(sequence.closing, false, 'Native scrolling cannot switch a repeated sideways flick to dismissal.');
+  }
+  sequence.finishWheel();
+  input(0, 160, undefined, 400);
+  assert.equal(sequence.closing, true, 'The existing quiet boundary releases the fallback direction lock.');
 }
 const resizeSource = source.match(/  window.addEventListener\('resize', function\(\) \{[\s\S]*?\n  \}, \{ passive: true \}\);/)?.[0];
 const resizing = { dialog: { open: true, clientWidth: 390 }, closing: true, width: 390,

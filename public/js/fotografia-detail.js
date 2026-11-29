@@ -1,4 +1,4 @@
-import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from './fotografia-motion.js?v=68';
+import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, createWheelDirection, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from './fotografia-motion.js?v=73';
 import { createExposure } from './photographic.js?v=47';
 import { settings, pressFeedback } from './site.js?v=70';
 import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=2';
@@ -23,6 +23,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   const decoded = new Map();
   const trackpad = createDismissGesture();
   const wheelSwipe = createWheelSwipe();
+  const wheelDirection = createWheelDirection();
   const track = document.createElement('div');
   track.className = 'detail-track';
   const slots = [];
@@ -735,6 +736,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   function settleWheel() {
     wheelSwipe.reset();
+    wheelDirection.reset();
     wheelDragging = false;
     settleVerticalWheel();
   }
@@ -761,19 +763,23 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     wheelGuard = true;
     clearTimeout(wheelTimer);
     wheelTimer = setTimeout(finishWheel, trackpad.idle);
-    // Horizontal input belongs to the browser's scroll operation. There is no
-    // committed-photo latch, renewal threshold, or waiting period between flicks.
-    if (dialog.open && Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+    const unitX = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? width : 1;
+    const unitY = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
+    const direction = wheelDirection.read(event.deltaX * unitX, event.deltaY * unitY, event.momentum);
+    if (!direction) { event.preventDefault(); return; }
+    // A sideways stroke keeps its axis through release and OS momentum.
+    // A fresh physical phase can choose another axis without waiting to settle.
+    if (dialog.open && direction === 'x') {
       if (closing && !resumeClosing()) { event.preventDefault(); return; }
       if (pointer) endGesture(event.timeStamp, true);
+      const intended = position.target;
       settleVerticalWheel();
       trackpad.reset();
       if (typeof event.momentum === 'boolean') {
         event.preventDefault();
         event.stopPropagation();
-        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? width : 1;
-        const movement = wheelSwipe.read(event.deltaX * unit, event.momentum, event.timeStamp,
-          stage.scrollLeft / stride, position.target, stride, photographs.length);
+        const movement = wheelSwipe.read(event.deltaX * unitX, event.momentum, event.timeStamp,
+          stage.scrollLeft / stride, intended, stride, photographs.length);
         if (movement?.phase === 'drag') {
           if (movement.begin) stopScroll();
           wheelDragging = true;
@@ -793,6 +799,8 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
         readPosition();
         stage.classList.add('is-native');
       }
+      // Keep a sideways gesture's perpendicular tail out of native page scroll.
+      if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.preventDefault();
       coverStarted = -1;
       zoom.target = shade.target = press.target = 1;
       y.target = 0;
@@ -801,8 +809,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     }
     event.preventDefault();
     event.stopPropagation();
-    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
-    const action = trackpad.read(event.deltaY * unit, event.timeStamp, clamp(height * .18, 110, 180));
+    const action = trackpad.read(event.deltaY * unitY, event.timeStamp, clamp(height * .18, 110, 180));
     if (!dialog.open) { trackpad.lock(); return; }
     if (closing) {
       if (!(trackpad.reversing || !trackpad.locked) || !resumeClosing()) { trackpad.lock(); return; }

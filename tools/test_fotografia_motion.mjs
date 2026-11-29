@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { advanceSpring, swipeTarget, parallaxGap, createWheelSwipe, createDismissGesture, developmentAt, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from '../public/js/fotografia-motion.js';
+import { advanceSpring, swipeTarget, parallaxGap, createWheelSwipe, createWheelDirection, createDismissGesture, developmentAt, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from '../public/js/fotografia-motion.js';
 
 const spring = (value, target, velocity = 0) => ({ value, target, velocity });
 function simulate(state, frames, seconds = 1) {
@@ -31,6 +31,31 @@ assert.equal(swipeTarget(5.3, -2, 5, 94), 5);
 assert.equal(swipeTarget(-.2, -5, 0, 94), 0);
 assert.equal(swipeTarget(93.2, 5, 93, 94), 93);
 assert.equal(swipeTarget(5.9, 40, 5, 94), 6);
+
+// A whole wheel stroke owns one axis through its momentum, even when that
+// tail is much more vertical than the fingers' original horizontal movement.
+{
+  const direction = createWheelDirection();
+  assert.equal(direction.read(0, 200, true), null, 'Orphan momentum cannot invent a dismissal gesture.');
+  assert.equal(direction.read(3, 2, false), null);
+  assert.equal(direction.read(20, 4, false), 'x');
+  assert.equal(direction.read(0, 200, false), 'x', 'A late physical tail keeps the chosen axis too.');
+  assert.equal(direction.read(0, 200, true), 'x');
+  assert.equal(direction.read(2, 40, false), 'y', 'Fresh fingers can choose down immediately after horizontal momentum.');
+  assert.equal(direction.read(100, 50, false), 'y', 'An intentional vertical pull keeps its diagonal arc.');
+  assert.equal(direction.read(200, 0, true), 'y');
+  assert.equal(direction.read(-40, 2, false), 'x', 'Fresh fingers can immediately resume horizontal browsing.');
+  direction.reset();
+  assert.equal(direction.read(200, 200, true), null);
+
+  // Without platform phase information, the existing quiet-boundary reset
+  // ends the stroke. Direction still stays stable throughout the native tail.
+  assert.equal(direction.read(2, 12), 'y');
+  assert.equal(direction.read(40, 2), 'x');
+  assert.equal(direction.read(0, 200), 'x');
+  direction.reset();
+  assert.equal(direction.read(0, 50), 'y');
+}
 
 // All 24 physical strokes recorded on a 1673px track are embedded below.
 // Each explicit transition to momentum must advance in its direction,
