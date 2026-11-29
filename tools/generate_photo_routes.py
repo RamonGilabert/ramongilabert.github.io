@@ -6,10 +6,12 @@ are never renumbered; new photos receive numbers after the current maximum.
 Use --check to verify generated documents without writing anything.
 """
 import argparse
+from html import escape
 import json
 from pathlib import Path
 import re
 import sys
+from urllib.parse import quote
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,21 +57,93 @@ def number_photos(photos):
     return assigned
 
 
-def route_document(template, number):
-    """Retain the whole gallery; fix its base and canonical URL for this photo."""
+def jpeg_dimensions(path):
+    """Read the JPEG frame size without adding an imaging dependency to Pages."""
+    data = path.read_bytes()
+    if data[:2] != b'\xff\xd8':
+        raise ValueError('Expected a JPEG share image: ' + str(path))
+    offset = 2
+    while offset < len(data):
+        if data[offset] != 0xff:
+            break
+        while offset < len(data) and data[offset] == 0xff:
+            offset += 1
+        if offset >= len(data):
+            break
+        marker = data[offset]
+        offset += 1
+        if marker in (0xd9, 0xda):
+            break
+        if marker in (0x01, *range(0xd0, 0xd9)):
+            continue
+        length = int.from_bytes(data[offset:offset + 2], 'big')
+        if length < 2 or offset + length > len(data):
+            break
+        if marker in (0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf):
+            if length < 8:
+                break
+            height = int.from_bytes(data[offset + 3:offset + 5], 'big')
+            width = int.from_bytes(data[offset + 5:offset + 7], 'big')
+            if width and height:
+                return width, height
+            break
+        offset += length
+    raise ValueError('Share image has no valid JPEG dimensions: ' + str(path))
+
+
+def set_meta(document, attribute, key, value):
+    pattern = re.compile(r'<meta\b(?=[^>]*\b' + attribute + r'\s*=\s*[\'"]' +
+                         re.escape(key) + r'[\'"])[^>]*>', re.I)
+    tag = '<meta ' + attribute + '="' + key + '" content="' + escape(str(value), quote=True) + '">'
+    matches = len(pattern.findall(document))
+    if matches > 1:
+        raise ValueError('The gallery template repeats ' + key + '.')
+    if matches:
+        return pattern.sub(lambda match: tag, document)
+    return re.sub(r'(\s*</head\s*>)', lambda match: '\n    ' + tag + match[0],
+                  document, count=1, flags=re.I)
+
+
+def route_document(template, photo):
+    """Keep the gallery intact while giving this URL its own static preview."""
     if len(re.findall(r'<head\b[^>]*>', template, re.I)) != 1:
         raise ValueError('The gallery template must have one head element.')
     # Put the base first, including when the original template already has one.
     document = re.sub(r'\s*<base\b[^>]*>', '', template, flags=re.I)
     document = re.sub(r'(<head\b[^>]*>)', r'\1\n    ' + BASE + '\n    ' + MARKER,
                       document, count=1, flags=re.I)
-    url = ORIGIN + '/fotografia/' + str(number)
+    url = ORIGIN + '/fotografia/' + str(photo['number'])
     canonical = re.compile(r'<link\b(?=[^>]*\brel\s*=\s*[\'"]canonical[\'"])[^>]*>', re.I)
     og_url = re.compile(r'<meta\b(?=[^>]*\bproperty\s*=\s*[\'"]og:url[\'"])[^>]*>', re.I)
     document, canonical_count = canonical.subn('<link rel="canonical" href="' + url + '">', document)
     document, og_count = og_url.subn('<meta property="og:url" content="' + url + '">', document)
     if canonical_count != 1 or og_count != 1:
         raise ValueError('The gallery template must have one canonical link and one og:url.')
+    image = ORIGIN + '/fotografia/share/' + quote(photo['id'], safe='') + '.jpg'
+    width, height = jpeg_dimensions(GALLERY / 'share' / (photo['id'] + '.jpg'))
+    location = photo.get('location') or photo.get('city') or photo.get('country') or 'Fotografia'
+    title = location + ' — Ramon Gilabert'
+    description = photo.get('alt') or photo.get('locationDescription') or location
+    for attribute, key, value in [
+        ('name', 'description', description),
+        ('property', 'og:title', title),
+        ('property', 'og:description', description),
+        ('property', 'og:image', image),
+        ('property', 'og:image:type', 'image/jpeg'),
+        ('property', 'og:image:width', width),
+        ('property', 'og:image:height', height),
+        ('property', 'og:image:alt', description),
+        ('name', 'twitter:card', 'summary_large_image'),
+        ('name', 'twitter:title', title),
+        ('name', 'twitter:description', description),
+        ('name', 'twitter:image', image),
+        ('name', 'twitter:image:alt', description),
+    ]:
+        document = set_meta(document, attribute, key, value)
+    document, title_count = re.subn(r'<title\b[^>]*>[\s\S]*?</title\s*>',
+                                    lambda match: '<title>' + escape(title) + '</title>', document, flags=re.I)
+    if title_count != 1:
+        raise ValueError('The gallery template must have one title element.')
     return document
 
 
@@ -78,7 +152,7 @@ def generate(check=False):
     assigned = number_photos(photos)
     template = (GALLERY / 'index.html').read_text(encoding='utf-8')
     # Validate every document before changing the manifest or filesystem.
-    documents = [(GALLERY / str(photo['number']) / 'index.html', route_document(template, photo['number']))
+    documents = [(GALLERY / str(photo['number']) / 'index.html', route_document(template, photo))
                  for photo in photos]
     outdated = [path for path, document in documents
                 if not path.is_file() or path.read_text(encoding='utf-8') != document]
