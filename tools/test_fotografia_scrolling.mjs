@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { followingTop, parallaxRange, mobileSpeeds } from '../public/js/fotografia-layout.js';
 
 const source = await fs.readFile(new URL('../public/js/fotografia.js', import.meta.url), 'utf8');
-const functions = ['layout', 'paint', 'requestFrame', 'scrollFrame', 'driftAt', 'scrollFor', 'draw'].map(name => {
+const functions = ['layout', 'paintIntroduction', 'paint', 'requestFrame', 'scrollFrame', 'driftAt', 'scrollFor', 'draw'].map(name => {
   const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
   assert.ok(body, name);
   return body;
@@ -15,11 +15,13 @@ assert.ok(resize);
 function fixture(width, touch, timelines = true) {
   const frames = new Map();
   const node = () => ({ style: { setProperty(name, value) { this[name] = value; } },
-    classList: { toggle() {} } });
+    classList: { toggle(name, active) { this[name] = active; } } });
   const context = {
     window: { innerWidth: width, innerHeight: 1194, scrollY: 0,
       addEventListener(name, callback) { context[name] = callback; } },
     document: { body: node() },
+    introduction: { ...node(), offsetTop: 72, offsetHeight: 146 },
+    introductionSpeed: 0, introductionEnd: 0, introductionDrift: 0,
     touchInput: { matches: touch }, reducedMotion: { matches: false }, scrollTimeline: timelines,
     room: { clientWidth: width - 80, getBoundingClientRect: () => ({ left: 40, top: 300 }), style: {} },
     guides: node(), grid: false, legend: 3, mobileLayout: 0, roomTop: 0, roomWidth: 0, viewport: 1194,
@@ -49,6 +51,11 @@ for (const width of [320, 390, 744, 834, 1024, 1194, 1366]) {
   const gallery = fixture(width, true);
   assert.ok(gallery.photographs.every(photo => photo.nativeParallax));
   assert.ok(gallery.photographs.every(photo => photo.upward));
+  assert.equal(gallery.introduction.classList['scroll-parallax'], true,
+    'The whole mobile intro uses the same native scroll timeline as the photographs.');
+  const introStyle = gallery.introduction.style;
+  assert.ok(Math.abs(parseFloat(introStyle['--photo-to']) / parseFloat(introStyle['--scroll-end']) + gallery.photographs[0].speed) < 1e-9,
+    'The intro and first photo retain their spacing while scrolling.');
   const transforms = gallery.photographs.map(photo => photo.element.style.transform);
   gallery.window.scrollY = 350;
   gallery.scrollFrame();
@@ -79,6 +86,8 @@ for (const width of [320, 390, 744, 834, 1024, 1194, 1366]) {
   older.scrollFrame(); older.scrollFrame(); older.scrollFrame();
   assert.equal(older.frames.size, 1, 'A scroll burst shares one animation frame.');
   older.flush();
+  assert.equal(older.introductionDrift, older.photographs[0].drift,
+    'The fallback keeps the intro and first photo moving together too.');
   assert.equal(older.frames.size, 0, 'The fallback has no idle animation loop.');
   assert.notEqual(older.photographs[0].element.style.transform, originalTransforms[0]);
   assert.notEqual(older.photographs[1].element.style.transform, originalTransforms[1]);
@@ -145,11 +154,14 @@ for (const height of [568, 844, 1194]) {
   gallery.reducedMotion.matches = true;
   gallery.layout();
   assert.ok(gallery.photographs.every(photo => photo.speed === 0 && !photo.nativeParallax));
+  assert.equal(gallery.introduction.classList['scroll-parallax'], false);
+  assert.equal(gallery.introductionDrift, 0, 'Reduced motion restores the intro to its natural position.');
 }
 
 // Modern desktop browsers use the same parallax geometry; their remaining
 // scroll callback only tracks the location rail. Older desktops retain motion.
 const desktop = fixture(1280, false);
+assert.equal(desktop.introduction.classList['scroll-parallax'], false, 'Desktop text retains natural scrolling.');
 assert.ok(desktop.photographs.every(photo => photo.nativeParallax));
 assert.ok(desktop.photographs.every(photo => !photo.upward));
 for (const photo of desktop.photographs) for (const scroll of [0, 350, 800, 1500, 3000]) {

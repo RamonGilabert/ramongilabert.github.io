@@ -24,6 +24,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
   const introductionCopy = introduction.textContent.trim();
   const homeReturn = document.querySelector('.home-return');
   let introductionMeasure = '';
+  let introductionSpeed = 0, introductionEnd = 0, introductionDrift = 0;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const touchInput = window.matchMedia('(any-pointer: coarse)');
   const scrollTimeline = CSS.supports('animation-timeline: scroll(root block)') && CSS.supports('animation-range: 0px 1px');
@@ -212,6 +213,13 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
     const mobile = window.innerWidth <= 700;
     const mode = mobileLayouts[mobileLayout];
     const list = mobile && mode.list;
+    // Keep the whole lockup together, at the first print's gentle upward pace.
+    introductionSpeed = !grid && !list && !reducedMotion.matches && (mobile || touchInput.matches) ? mobileSpeeds[0] : 0;
+    introductionEnd = (introduction.offsetTop + introduction.offsetHeight + 200) / (1 + introductionSpeed);
+    introduction.style.setProperty('--photo-to', -introductionEnd * introductionSpeed + 'px');
+    introduction.style.setProperty('--scroll-end', introductionEnd + 'px');
+    introduction.classList.toggle('scroll-parallax', scrollTimeline && introductionSpeed > 0);
+    paintIntroduction(window.scrollY);
     const divisions = mobile ? mode.divisions : 13;
     const gap = mobile ? (grid ? 12 : mode.gap) : clamp(window.innerWidth * .0145, 12, 28);
     document.body.classList.toggle('is-captionless', mobile && !mode.captions);
@@ -319,6 +327,13 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
 
   // MARK: - Movement
 
+  function paintIntroduction(scroll) {
+    const drift = -clamp(scroll, 0, introductionEnd) * introductionSpeed;
+    if (drift === introductionDrift) return;
+    introductionDrift = drift;
+    introduction.style.transform = 'translate3d(0,' + drift + 'px,0)';
+  }
+
   function paint(photo) {
     photo.element.style.transform = 'translate3d(' + photo.x + 'px,' + (photo.y + photo.drift) + 'px,0)';
   }
@@ -358,6 +373,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
     frame = 0;
     const scroll = window.scrollY;
     const center = scroll + viewport * .5;
+    if (!scrollTimeline) paintIntroduction(scroll);
 
     photographs.forEach(function(photo) {
       const drift = driftAt(photo, scroll);
@@ -513,6 +529,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
     const photo = photographs[anchor];
     const offset = before[anchor].top + before[anchor].height * .5;
     window.scrollTo({ top: atTop ? 0 : Math.max(0, scrollFor(photo, offset)), behavior: 'instant' });
+    paintIntroduction(window.scrollY);
     photographs.forEach(function(photo) {
       photo.drift = driftAt(photo, window.scrollY);
       paint(photo);

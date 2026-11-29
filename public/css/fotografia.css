@@ -4,6 +4,7 @@ main { padding-bottom: 72px; }
   z-index: 1;
   text-wrap: balance;
 }
+.introduction.scroll-parallax { --photo-x: 0px; --photo-from: 0px; --scroll-start: 0px; }
 .photographs { position: relative; margin-top: 55px; outline: none; }
 .intro-line { display: block; }
 .is-grid .introduction { margin-top: calc(var(--page-top) + 32px); }
@@ -252,5 +253,6 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .scroll-parallax { animation: none; }
   *, *::before, *::after { transition: none !important; }
 }
