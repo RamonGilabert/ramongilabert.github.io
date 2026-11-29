@@ -6,9 +6,8 @@ import { advanceSpring } from '../public/js/fotografia-motion.js';
 const source = await fs.readFile(new URL('../public/js/fotografia-detail.js', import.meta.url), 'utf8');
 const resume = source.match(/  function resumeClosing\(freshInput = false\) \{[\s\S]*?\n  \}/)?.[0];
 const pointerDown = source.match(/  stage.addEventListener\('pointerdown', function\(event\) \{[\s\S]*?\n  \}\);/)?.[0];
-const hitTest = source.match(/  function galleryPhotoAt\(x, y\) \{[\s\S]*?\n  \}/)?.[0];
 const openSource = source.match(/  async function open\(index, options = \{\}\) \{[\s\S]*?\n  \}/)?.[0];
-assert.ok(resume && pointerDown && hitTest && openSource);
+assert.ok(resume && pointerDown && openSource);
 
 const spring = (value, velocity = 0) => ({ value, velocity, target: 0 });
 const context = {
@@ -24,19 +23,18 @@ const context = {
   dialog: { open: true },
   panels: new Map([[0, { print: { getBoundingClientRect: () => ({ left: 24, right: 340, top: 200, bottom: 500 }) } }]]),
   clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
-  holdReturnedCaption() {}, restoreReturn() {}, select() {}, wake() {}, settleWheel() {}, stopScroll() {},
+  holdReturnedCaption() {}, restoreReturn() {}, presentDialog() {}, select() {}, wake() {}, settleWheel() {}, stopScroll() {},
   trackpad: { reset() {} },
   stage: { addEventListener(type, callback) { context.pointerDown = callback; }, setPointerCapture() {} },
   beginGesture() { context.pointer = { background: null }; },
   open(index) { context.opened = index; }
 };
 vm.createContext(context);
-vm.runInContext(resume + '\nthis.resume = resumeClosing;\n' + hitTest + '\n' + pointerDown, context);
+vm.runInContext(resume + '\nthis.resume = resumeClosing;\n' + pointerDown, context);
 
 assert.equal(context.resume(), false, 'An inertial tail cannot reopen an explicit close.');
 assert.equal(context.closing, true);
-context.pointerDown({ target: { closest: () => null }, isPrimary: true, button: 0,
-  clientX: 120, clientY: 350, timeStamp: 250, pointerId: 1, pointerType: 'touch', preventDefault() {} });
+context.resume(true);
 assert.equal(context.closing, false, 'A fresh touch immediately interrupts even an explicit close.');
 assert.equal(context.returning, false);
 assert.equal(context.zoom.value, .4, 'The image continues from its current visible scale.');
@@ -44,15 +42,15 @@ assert.equal(context.zoom.velocity, -.6, 'Interruption retains the existing spri
 assert.equal(context.y.value, 80);
 assert.equal(context.zoom.target, 1);
 assert.equal(context.shade.target, 1);
-assert.equal(context.pointer.background, false);
 
-// A different visible thumbnail receives the new tap instead of resuming the
-// old image's closing animation, even though the modal is still on top.
+// The closing layer does not capture a fresh swipe or reopen the old image.
+// Native gallery links now receive taps directly, without manual hit testing.
 context.closing = true;
 context.pointer = null;
 context.pointerDown({ target: { closest: () => null }, isPrimary: true, button: 0,
-  clientX: 180, clientY: 650, timeStamp: 300, pointerId: 2, pointerType: 'touch', preventDefault() {} });
-assert.equal(context.opened, 1);
+  clientX: 180, clientY: 650, timeStamp: 300, pointerId: 2, pointerType: 'touch',
+  preventDefault() { throw new Error('A closing layer must not consume the gallery gesture.'); } });
+assert.equal(context.opened, undefined);
 assert.equal(context.pointer, null, 'A new photo tap does not begin a gesture on the old photo.');
 
 // Exercise the real async opener. The most recent tap wins even when decodes
@@ -61,7 +59,7 @@ const pending = new Map();
 const simpleElement = () => ({ classList: { add() {}, remove() {} }, style: { setProperty() {} }, setAttribute() {}, removeAttribute() {} });
 const openingContext = {
   dialog: { open: true, dataset: {}, showModal() { throw new Error('Already open modal must be reused.'); } },
-  closing: true, opening: false, openVersion: 0, frame: 12, reducedMotion: { matches: false },
+  closing: true, opening: false, selected: 0, openVersion: 0, frame: 12, reducedMotion: { matches: false },
   photographs: Array.from({ length: 3 }, (_, i) => ({ print: simpleElement(),
     image: { getBoundingClientRect: () => ({ left: 24 + i, top: 200 + i * 200, width: 250, height: 180 }) } })),
   position: spring(0), zoom: spring(.4, -.6), y: spring(80, -120), shade: spring(.35, -.2),
@@ -76,11 +74,15 @@ const openingContext = {
   handoff() { openingContext.handoffs = (openingContext.handoffs || 0) + 1; }, beforeOpen() {}, cancelReturnedCaption() {},
   load(index) { return new Promise(resolve => pending.set(index, resolve)); },
   reset(state, value) { state.value = state.target = value; state.velocity = 0; },
-  reveal() {}, describe() {}, measure() {}, fadeOpeningTint() {}, wake() {},
+  reveal() {}, describe() {}, measure() {}, fadeOpeningTint() {}, wake() {}, presentDialog() {},
+  resumeClosing(fresh) { openingContext.resumed = fresh; },
   render() { openingContext.rendered = openingContext.position.value; }
 };
 vm.createContext(openingContext);
 vm.runInContext(openSource + '\nthis.openPhoto = open;', openingContext);
+await openingContext.openPhoto(0, { keyboard: false });
+assert.equal(openingContext.resumed, true, 'Tapping the returning photo resumes its current spring.');
+assert.equal(pending.size, 0, 'The same image does not restart decoding or its animation.');
 const firstTap = openingContext.openPhoto(1, { keyboard: false });
 const laterTap = openingContext.openPhoto(2, { keyboard: false });
 assert.equal(openingContext.handoffs, undefined, 'Keep the old print visible until the new image is ready.');
@@ -262,6 +264,14 @@ assert.equal(returnContext.dialog.style.top, '421px', 'The absolute layer stays 
 assert.ok(returnClasses.has('is-returning'));
 assert.ok(Math.abs(returnBounds().left - beforeLift.left) < 1e-9, 'Moving the node preserves its horizontal position.');
 assert.equal(returnBounds().bottom, beforeLift.bottom, 'Moving the node preserves its bottom edge, even outside the viewport.');
+returnContext.photographs[2].image = { getBoundingClientRect() {
+  return { left: 90, top: 532, width: 250, height: 187.5, bottom: 719.5 };
+} };
+returnContext.window.scrollY += 100;
+returnContext.render(24);
+assert.equal(returnContext.origin.rect.top, 632, 'The return target follows the extra upward parallax during native scrolling.');
+assert.ok(Math.abs(returnBounds().bottom - (beforeLift.bottom - 100 - 18 * .7)) < 1e-8,
+  'The image scrolls with the page while its spring continues toward the moving thumbnail.');
 returnContext.position.value = 2.05;
 returnContext.render(32);
 const beforeRestore = returnBounds();
@@ -282,7 +292,7 @@ returnContext.restoreReturn();
 // and wheel already belong to the dialog; keyboard scrolling must also stay put.
 const keySource = source.match(/  document.addEventListener\('keydown', function\(event\) \{[\s\S]*?\n  \}\);/)?.[0];
 assert.ok(keySource);
-const keyboard = { dialog: { open: true }, opening: false,
+const keyboard = { dialog: { open: true }, opening: false, closing: false,
   document: { addEventListener(type, listener) { keyboard.press = listener; } } };
 vm.createContext(keyboard);
 vm.runInContext(keySource, keyboard);
@@ -305,8 +315,71 @@ assert.equal(buttonSpace.prevented, false, 'Space can still activate the Close b
 const inputSpace = keyEvent(' ', 'input');
 keyboard.press(inputSpace);
 assert.equal(inputSpace.prevented, false, 'Editable controls retain their native input behavior.');
+keyboard.closing = true;
+const closingPageDown = keyEvent('PageDown');
+keyboard.press(closingPageDown);
+assert.equal(closingPageDown.prevented, false, 'The gallery can scroll before the return settles.');
 keyboard.dialog.open = false;
 const pageDown = keyEvent('PageDown');
 keyboard.press(pageDown);
 assert.equal(pageDown.prevented, false, 'The closed gallery scrolls normally.');
-console.log('Detail checks passed: interruption, last-tap-wins decoding, immediate caption returns, unclipped placement, and progressive lightbox titles.');
+// Releasing modality retains the same dialog while making the document live.
+// The asynchronous close event from close()/show() cannot clear that animation.
+const lifecycleSources = ['presentDialog', 'releaseDialog'].map(name => {
+  const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
+  assert.ok(body, name);
+  return body;
+}).join('\n');
+const closedSource = source.match(/  dialog.addEventListener\('close', function\(\) \{[\s\S]*?\n  \}\);/)?.[0];
+const layerClasses = new Set();
+const queuedCloses = [];
+const lifecycle = {
+  dialog: { open: true, modal: true,
+    classList: { add(name) { layerClasses.add(name); }, remove(name) { layerClasses.delete(name); } },
+    matches() { return this.modal; },
+    close() { this.open = this.modal = false; queuedCloses.push(() => lifecycle.onClose()); },
+    show() { this.open = true; }, showModal() { this.open = this.modal = true; },
+    addEventListener(type, callback) { lifecycle.onClose = callback; } },
+  document: { documentElement: simpleElement() },
+  window: { scrollY: 421, scrollTo(position) { this.scrollY = position.top; } },
+  restoreFocus() {},
+  cancelAnimationFrame() { throw new Error('Releasing modality must not cancel the return animation.'); }
+};
+vm.createContext(lifecycle);
+vm.runInContext(lifecycleSources + '\n' + closedSource, lifecycle);
+lifecycle.releaseDialog();
+assert.equal(lifecycle.dialog.open, true);
+assert.equal(lifecycle.dialog.modal, false, 'The page stops being inert at the start of dismissal.');
+assert.equal(layerClasses.has('is-closing'), true);
+assert.equal(lifecycle.window.scrollY, 421);
+queuedCloses.shift()();
+lifecycle.presentDialog();
+assert.equal(lifecycle.dialog.modal, true, 'An interrupted return becomes modal again immediately.');
+assert.equal(layerClasses.has('is-closing'), false);
+queuedCloses.shift()();
+
+const wheelSource = source.match(/  window.addEventListener\('wheel', function\(event\) \{[\s\S]*?\n  \}, \{ capture: true, passive: false \}\);/)?.[0];
+const wheel = { closing: true, dialog: { open: true }, wheelGuard: false,
+  document: { querySelector() { return null; } },
+  window: { addEventListener(type, callback) { wheel.input = callback; } },
+  finishWheel() { wheel.wheelGuard = false; } };
+vm.createContext(wheel);
+vm.runInContext(wheelSource, wheel);
+for (const momentum of [undefined, false]) {
+  wheel.wheelGuard = momentum === false;
+  wheel.input({ momentum, deltaX: 0, deltaY: 80,
+    preventDefault() { throw new Error('Fresh scrolling cannot wait for the return spring.'); } });
+  assert.equal(wheel.wheelGuard, false);
+}
+const resizeSource = source.match(/  window.addEventListener\('resize', function\(\) \{[\s\S]*?\n  \}, \{ passive: true \}\);/)?.[0];
+const resizing = { dialog: { open: true, clientWidth: 390 }, closing: true, width: 390,
+  window: { addEventListener(type, callback) { resizing.resize = callback; } },
+  measure() { resizing.measures = (resizing.measures || 0) + 1; }, wake() {} };
+vm.createContext(resizing);
+vm.runInContext(resizeSource, resizing);
+resizing.resize();
+assert.equal(resizing.measures, undefined, 'Safari toolbar movement must not remeasure a running return.');
+resizing.dialog.clientWidth = 844;
+resizing.resize();
+assert.equal(resizing.measures, 1, 'An actual orientation change still updates the lightbox.');
+console.log('Detail checks passed: immediate native scrolling, same/different photo interruption, queued close safety, last-tap-wins decoding, captions, and unclipped return.');

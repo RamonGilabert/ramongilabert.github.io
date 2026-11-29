@@ -28,8 +28,8 @@ main { padding-bottom: 72px; }
   animation-range: var(--scroll-start) var(--scroll-end);
 }
 @keyframes photograph-parallax {
-  from { transform: translate3d(var(--photo-x), calc(var(--photo-y) - var(--photo-drift)), 0); }
-  to { transform: translate3d(var(--photo-x), calc(var(--photo-y) + var(--photo-drift)), 0); }
+  from { transform: translate3d(var(--photo-x), var(--photo-from), 0); }
+  to { transform: translate3d(var(--photo-x), var(--photo-to), 0); }
 }
 .print {
   position: relative;
@@ -112,6 +112,7 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
   --detail-paper: var(--paper);
   --detail-ink: rgba(36, 36, 34, .5);
   position: fixed;
+  z-index: 10;
   inset: 0;
   width: 100%;
   max-width: none;
@@ -130,6 +131,7 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
 .detail[data-background='black'] { --detail-paper: #000; --detail-ink: rgba(247, 247, 245, .5); }
 .detail::backdrop { background: transparent; }
 .detail.is-returning { position: absolute; overflow: visible; }
+.detail.is-closing, .detail.is-closing * { pointer-events: none; }
 .detail.is-returning .detail-background { bottom: auto; height: 100lvh; }
 .detail > .detail-panel { z-index: 1; }
 .detail-background { position: absolute; inset: 0; background: var(--detail-paper); pointer-events: none; transition: background-color 200ms; }

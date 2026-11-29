@@ -37,17 +37,19 @@ for (const viewport of [568, 844, 1100]) for (const height of [160, 500, 1400]) 
 }
 
 // Varied mobile speeds must keep captions and neighbouring prints separated,
-// including when either print's motion reaches its offscreen clamp.
-for (const viewport of [568, 844, 1100]) for (const gap of [28, 40, 52]) {
+// including when either print's upward drift reaches its offscreen clamp.
+for (const viewport of [568, 844, 1100]) for (const gap of [28, 40, 52, 120]) {
+  for (const roomTop of [233, 380]) for (const firstY of [0, 1200]) {
   for (const firstHeight of [160, 350, 1000]) for (const nextHeight of [180, 500, 1200]) {
     for (let index = 0; index < mobileSpeeds.length; index++) {
-      const first = { y: 1200, height: firstHeight, speed: mobileSpeeds[index] };
-      const next = { height: nextHeight, speed: mobileSpeeds[(index + 1) % mobileSpeeds.length] };
-      next.y = followingTop(first, next, gap, viewport);
+      const first = { y: firstY, height: firstHeight, speed: mobileSpeeds[index], upward: true };
+      const next = { height: nextHeight, speed: mobileSpeeds[(index + 1) % mobileSpeeds.length], upward: true };
+      next.y = followingTop(first, next, gap, viewport, roomTop);
       function top(photo, scroll) {
-        const range = ((viewport + photo.height) / 2 + 200) * photo.speed / (1 - photo.speed);
-        const drift = Math.max(-range, Math.min(range, (scroll + viewport / 2 - photo.y - photo.height / 2) * photo.speed));
-        return photo.y + drift - scroll;
+        const range = (viewport + photo.height + 400) * photo.speed / (1 + photo.speed);
+        const start = Math.max(0, roomTop + photo.y - viewport - 200);
+        const drift = -Math.max(0, Math.min(range, (scroll - start) * photo.speed));
+        return roomTop + photo.y + drift - scroll;
       }
       for (let scroll = 0; scroll < 4800; scroll += 17) {
         const firstTop = top(first, scroll), firstBottom = firstTop + first.height;
@@ -57,6 +59,7 @@ for (const viewport of [568, 844, 1100]) for (const gap of [28, 40, 52]) {
         }
       }
     }
+  }
   }
 }
 console.log('Layout checks passed: visible separation and equivalent native parallax.');

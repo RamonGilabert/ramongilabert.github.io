@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { followingTop, parallaxRange, mobileSpeeds } from '../public/js/fotografia-layout.js';
 
 const source = await fs.readFile(new URL('../public/js/fotografia.js', import.meta.url), 'utf8');
-const functions = ['layout', 'paint', 'requestFrame', 'scrollFrame', 'driftAt', 'draw'].map(name => {
+const functions = ['layout', 'paint', 'requestFrame', 'scrollFrame', 'driftAt', 'scrollFor', 'draw'].map(name => {
   const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
   assert.ok(body, name);
   return body;
@@ -45,9 +45,10 @@ function fixture(width, touch, timelines = true) {
 
 // Tablets keep the wider composition but use browser-owned motion, even with a
 // trackpad attached. Scrolling cannot mutate or recreate the visible prints.
-for (const width of [390, 744, 834, 1024, 1194, 1366]) {
+for (const width of [320, 390, 744, 834, 1024, 1194, 1366]) {
   const gallery = fixture(width, true);
   assert.ok(gallery.photographs.every(photo => photo.nativeParallax));
+  assert.ok(gallery.photographs.every(photo => photo.upward));
   const transforms = gallery.photographs.map(photo => photo.element.style.transform);
   gallery.window.scrollY = 350;
   gallery.scrollFrame();
@@ -82,8 +83,8 @@ for (const width of [390, 744, 834, 1024, 1194, 1366]) {
   assert.notEqual(older.photographs[0].element.style.transform, originalTransforms[0]);
   assert.notEqual(older.photographs[1].element.style.transform, originalTransforms[1]);
   for (let index = 0; index < 2; index++) {
-    assert.ok(Math.abs(older.photographs[index].drift - initial[index] - 100 * older.photographs[index].speed) < 1e-8,
-      'Nearby prints keep their exact relative speeds on older touch browsers.');
+    assert.ok(Math.abs(older.photographs[index].drift - initial[index] + 100 * older.photographs[index].speed) < 1e-8,
+      'Nearby prints drift upward at their exact relative speeds on older touch browsers.');
   }
   const settledTransforms = older.photographs.map(photo => photo.element.style.transform);
   older.window.innerHeight -= 100;
@@ -97,10 +98,65 @@ for (const width of [390, 744, 834, 1024, 1194, 1366]) {
   assert.equal(older.frames.size, 0, 'Reduced motion still skips touch parallax.');
 }
 
+// Measure the actual gallery functions and the CSS endpoints they produce.
+// No print may drift downward, reverse at the viewport centre, or acquire a
+// delayed catch-up movement when the finger changes scrolling direction.
+for (const height of [568, 844, 1194]) {
+  const gallery = fixture(390, true);
+  gallery.window.innerHeight = height;
+  gallery.layout(); gallery.flush();
+  const speeds = new Set();
+  for (const photo of gallery.photographs) {
+    const style = photo.element.style;
+    const start = parseFloat(style['--scroll-start']), end = parseFloat(style['--scroll-end']);
+    const from = parseFloat(style['--photo-from']), to = parseFloat(style['--photo-to']);
+    assert.equal(from, photo.y, 'Upward drift begins at the original layout position.');
+    assert.ok(to < from, 'Every mobile timeline points upward.');
+    assert.equal(start, Math.max(0, gallery.roomTop + photo.y - height - 200));
+    assert.ok(gallery.driftAt(photo, 0) === 0, 'The initial composition stays in its original position.');
+    assert.ok(gallery.roomTop + to - end + photo.height <= -200 + 1e-8,
+      'The final clamp stays at least 200px beyond the viewport.');
+    let previous = Infinity;
+    for (let scroll = Math.max(0, start - 50); scroll <= end + 50; scroll += 13) {
+      const drift = gallery.driftAt(photo, scroll);
+      assert.ok(drift <= 0 && drift <= previous, 'Forward scrolling never sends a print downward.');
+      previous = drift;
+      const progress = Math.max(0, Math.min(1, (scroll - start) / (end - start)));
+      assert.ok(Math.abs(from + (to - from) * progress - photo.y - drift) < 1e-8,
+        'Native CSS and JS fallback positions match, including offscreen clamps.');
+    }
+    for (const fraction of [.2, .5, .8]) {
+      const scroll = gallery.scrollFor(photo, height * fraction);
+      if (scroll < 10) continue; // The first print cannot scroll below its initial position.
+      const centre = gallery.roomTop + photo.y + gallery.driftAt(photo, scroll) - scroll + photo.height / 2;
+      assert.ok(Math.abs(centre - height * fraction) < 1e-8,
+        'Photo navigation and lightbox return use the same motion geometry.');
+      const drift = gallery.driftAt(photo, scroll);
+      assert.ok(Math.abs(gallery.driftAt(photo, scroll + 10) - drift + 10 * photo.speed) < 1e-8);
+      assert.ok(Math.abs(gallery.driftAt(photo, scroll - 10) - drift - 10 * photo.speed) < 1e-8);
+    }
+    speeds.add(photo.speed);
+  }
+  assert.equal(speeds.size, mobileSpeeds.length, 'Neighbouring prints retain their different speeds.');
+  gallery.grid = true;
+  gallery.layout();
+  assert.ok(gallery.photographs.every(photo => photo.speed === 0 && !photo.nativeParallax));
+  gallery.grid = false;
+  gallery.reducedMotion.matches = true;
+  gallery.layout();
+  assert.ok(gallery.photographs.every(photo => photo.speed === 0 && !photo.nativeParallax));
+}
+
 // Modern desktop browsers use the same parallax geometry; their remaining
 // scroll callback only tracks the location rail. Older desktops retain motion.
 const desktop = fixture(1280, false);
 assert.ok(desktop.photographs.every(photo => photo.nativeParallax));
+assert.ok(desktop.photographs.every(photo => !photo.upward));
+for (const photo of desktop.photographs) for (const scroll of [0, 350, 800, 1500, 3000]) {
+  const distance = scroll + desktop.viewport / 2 - desktop.roomTop - photo.y - photo.height / 2;
+  const original = Math.max(-photo.range, Math.min(photo.range, distance * photo.speed));
+  assert.equal(desktop.driftAt(photo, scroll), original, 'Desktop keeps its existing motion.');
+}
 const transforms = desktop.photographs.map(photo => photo.element.style.transform);
 desktop.window.scrollY = 250;
 desktop.scrollFrame(); desktop.flush();
@@ -117,4 +173,4 @@ assert.notEqual(legacy.photographs[0].element.style.transform, original);
 desktop.reducedMotion.matches = true;
 desktop.layout();
 assert.ok(desktop.photographs.every(photo => photo.speed === 0 && !photo.nativeParallax));
-console.log('Scrolling checks passed: tablet widths, native motion, touch fallback with distinct speeds, toolbar stability, real resize, desktop fallback, and reduced motion.');
+console.log('Scrolling checks passed: upward mobile drift, varied speeds, matching native/fallback motion, navigation geometry, toolbar stability, desktop motion, and reduced motion.');

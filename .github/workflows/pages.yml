@@ -31,6 +31,7 @@ jobs:
           node --check public/js/fotografia-detail.js
           node tools/test_fotografia_detail.mjs
           node tools/test_fotografia_links.mjs
+          node tools/test_fotografia_layout.mjs
           node tools/test_fotografia_scrolling.mjs
           node tools/test_page_transitions.mjs
           node tools/test_press.mjs

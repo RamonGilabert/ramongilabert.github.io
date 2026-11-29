@@ -1,11 +1,11 @@
 // Fotografia — a thirteen-column room and a shortest-column contact sheet.
 // Native scrolling. No animation dependencies. All geometry is cached on layout.
 import { settle, transitionPlans } from './fotografia-motion.js?v=49';
-import { createDetail } from './fotografia-detail.js?v=57';
+import { createDetail } from './fotografia-detail.js?v=58';
 import { develop } from './photographic.js?v=47';
 import { settings, developText, arrive } from './site.js?v=57';
 import { connectPhotoLinks } from './fotografia-links.js?v=45';
-import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.js?v=50';
+import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.js?v=58';
 
 (function() {
   'use strict';
@@ -246,15 +246,18 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
       photo.column = column;
       photo.span = span;
       photo.width = grid ? (roomWidth - gap * (count - 1)) / count : unit * span + gap * (span - 1);
+      photo.upward = mobile || touchInput.matches;
       photo.speed = grid || list || reducedMotion.matches ? 0 :
-        mobile ? mobileSpeeds[index % mobileSpeeds.length] : columnSpeeds[Math.min(3, Math.floor(column / 3))];
+        photo.upward ? mobileSpeeds[index % mobileSpeeds.length] : columnSpeeds[Math.min(3, Math.floor(column / 3))];
       photo.element.style.width = photo.width + 'px';
       photo.image.sizes = Math.ceil(photo.width) + 'px';
     });
     photographs.forEach(function(photo) {
       photo.height = photo.width * photo.ratio + (grid ? 0 : photo.caption.offsetHeight);
       // Clamp only after the entire print is 200px beyond the viewport.
-      photo.range = ((viewport + photo.height) * .5 + 200) * photo.speed / (1 - photo.speed);
+      photo.range = photo.upward ?
+        (viewport + photo.height + 400) * photo.speed / (1 + photo.speed) :
+        ((viewport + photo.height) * .5 + 200) * photo.speed / (1 - photo.speed);
     });
 
     photographs.forEach(function(photo, index) {
@@ -278,7 +281,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
         for (let i = 0; i < index && index > 1; i++) {
           const previous = photographs[i];
           const horizontal = Math.max(photo.x - previous.x - previous.width, previous.x - photo.x - photo.width);
-          if (horizontal < clearance) y = Math.max(y, followingTop(previous, photo, air, viewport));
+          if (horizontal < clearance) y = Math.max(y, followingTop(previous, photo, air, viewport, roomTop));
         }
       }
 
@@ -287,7 +290,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
       if (grid) heights[column] = y + photo.height + gap;
       else if (mobile) {
         const next = photographs[index + 1];
-        cursor = next ? followingTop(photo, next, air, viewport) : y + photo.height + air;
+        cursor = next ? followingTop(photo, next, air, viewport, roomTop) : y + photo.height + air;
       }
       else {
         cursor = y + photo.height * (.38 + photo.random * .12) + air;
@@ -302,14 +305,14 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
       if (photo.nativeParallax) {
         const range = parallaxRange(photo, roomTop, viewport);
         photo.element.style.setProperty('--photo-x', photo.x + 'px');
-        photo.element.style.setProperty('--photo-y', photo.y + 'px');
-        photo.element.style.setProperty('--photo-drift', photo.range + 'px');
+        photo.element.style.setProperty('--photo-from', photo.y + range.from + 'px');
+        photo.element.style.setProperty('--photo-to', photo.y + range.to + 'px');
         photo.element.style.setProperty('--scroll-start', range.start + 'px');
         photo.element.style.setProperty('--scroll-end', range.end + 'px');
       }
       photo.element.classList.toggle('scroll-parallax', photo.nativeParallax);
     });
-    const bottom = photographs.reduce((max, photo) => Math.max(max, photo.y + photo.height + photo.range), 0);
+    const bottom = photographs.reduce((max, photo) => Math.max(max, photo.y + photo.height + (photo.upward ? 0 : photo.range)), 0);
     room.style.height = Math.ceil(bottom) + 'px';
     requestFrame();
   }
@@ -331,12 +334,22 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
   }
 
   function driftAt(photo, scroll) {
+    // Mobile prints only drift upward as the page advances. No spring or
+    // recentering: their position follows the scroll directly in either direction.
+    if (photo.upward) {
+      const distance = scroll - Math.max(0, roomTop + photo.y - viewport - 200);
+      return -clamp(distance * photo.speed, 0, photo.range);
+    }
     const distance = scroll + viewport * .5 - roomTop - photo.y - photo.height * .5;
     return clamp(distance * photo.speed, -photo.range, photo.range);
   }
 
   // Invert the same linear motion for navigation and the grid's visual anchor.
   function scrollFor(photo, screenCenter) {
+    if (photo.upward) {
+      const start = Math.max(0, roomTop + photo.y - viewport - 200);
+      return (roomTop + photo.y + photo.height * .5 + photo.speed * start - screenCenter) / (1 + photo.speed);
+    }
     return roomTop + photo.y + photo.height * .5 -
       (screenCenter - viewport * .5 * photo.speed) / (1 - photo.speed);
   }

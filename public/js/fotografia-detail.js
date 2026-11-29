@@ -135,15 +135,34 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function restoreSource() {
-    if (source) source.style.visibility = '';
+    if (source) { source.style.visibility = ''; source.style.opacity = ''; }
     source = null;
+  }
+
+  function presentDialog() {
+    dialog.classList.remove('is-closing');
+    if (dialog.open && !dialog.matches(':modal')) dialog.close();
+    if (!dialog.open) dialog.showModal();
+    document.documentElement.classList.add('has-detail');
+  }
+
+  function releaseDialog() {
+    // Return the page's native input immediately. The same dialog and decoded
+    // image keep animating as a nonmodal, pointer-transparent visual layer.
+    const scroll = window.scrollY;
+    dialog.classList.add('is-closing');
+    dialog.close();
+    dialog.show();
+    window.scrollTo({ top: scroll, behavior: 'instant' });
+    document.documentElement.classList.remove('has-detail');
+    restoreFocus();
   }
 
   function liftReturn(index) {
     // A thumbnail can extend under Safari's toolbar. Its returning image must
     // leave both the clipped scroller and the fixed viewport to reach it.
     const panel = panelAt(index);
-    returnPanel = { index, panel };
+    returnPanel = { index, panel, scroll: window.scrollY, lastScroll: window.scrollY };
     dialog.style.top = window.scrollY + 'px';
     dialog.classList.add('is-returning');
     dialog.append(panel.element);
@@ -153,6 +172,14 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function restoreReturn() {
     if (!returnPanel) return;
     const { index, panel } = returnPanel;
+    const travel = 1 - zoom.value;
+    const offset = returnPanel.scroll - window.scrollY;
+    if (offset && travel > 0) {
+      // Preserve the visible image when a scroll is followed by reopening it:
+      // its absolute page layer becomes a fixed modal layer again.
+      origin.rect.top += offset / travel;
+      origin.rect.bottom += offset / travel;
+    }
     slots[index].append(panel.element);
     panel.element.style.transform = 'translate3d(0,' + y.value + 'px,0)';
     dialog.classList.remove('is-returning');
@@ -295,6 +322,15 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function render(now) {
+    if (returnPanel && returnPanel.lastScroll !== window.scrollY) {
+      // The absolute return layer scrolls with the document. Retarget only its
+      // extra parallax drift so it still lands on the moving thumbnail.
+      const rect = photographs[origin.index].image.getBoundingClientRect();
+      const offset = window.scrollY - returnPanel.scroll;
+      origin.rect = { left: rect.left, top: rect.top + offset, width: rect.width,
+        height: rect.height, bottom: rect.bottom + offset };
+      returnPanel.lastScroll = window.scrollY;
+    }
     if (!nativeScroll) stage.scrollLeft = position.value * stride;
     const current = clamp(Math.round(position.value), 0, photographs.length - 1);
     // Prepare the next two images before navigation, outside the first moving frame.
@@ -384,6 +420,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   async function open(index, options = {}) {
     const interrupting = dialog.open && closing;
     if (index < 0 || index >= photographs.length || (dialog.open || opening) && !interrupting) return;
+    if (interrupting && index === selected && !opening) { resumeClosing(true); return; }
     opening = true;
     const version = ++openVersion;
     if (interrupting) {
@@ -427,8 +464,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (!wheelGuard) trackpad.reset();
     reveal();
     dialog.dataset.background = background;
-    document.documentElement.classList.add('has-detail');
-    if (!dialog.open) dialog.showModal();
+    presentDialog();
     describe(index);
     measure();
     render(performance.now());
@@ -458,6 +494,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     exposureRed *= closingTintAt(frozenProgress, progress, now - closingStarted);
     if (revealStarted >= 0) revealStarted = progress < 1 ? now - progress * 2400 : -1;
     restoreReturn();
+    presentDialog();
     closing = returning = false;
     coverStarted = -1;
     position.target = clamp(Math.round(position.value), 0, photographs.length - 1);
@@ -523,6 +560,11 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       zoom.target = press.target = 1;
       fade.target = 0;
     }
+    if (source) {
+      source.style.visibility = '';
+      source.style.opacity = '0';
+    }
+    releaseDialog();
     wake();
   }
 
@@ -593,26 +635,8 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     wake();
   }
 
-  function galleryPhotoAt(x, y) {
-    // The modal owns hit testing while it closes, so inspect the visible
-    // thumbnails underneath it on fresh input only, never during scrolling.
-    return photographs.findIndex(function(photo) {
-      const rect = photo.image.getBoundingClientRect();
-      return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
-    });
-  }
-
   stage.addEventListener('pointerdown', function(event) {
-    if (event.target.closest('.detail-ui') || !event.isPrimary || event.button !== 0 || !dialog.open) return;
-    if (closing) {
-      const index = galleryPhotoAt(event.clientX, event.clientY);
-      if (index >= 0 && index !== selected) {
-        event.preventDefault();
-        open(index, { keyboard: false });
-        return;
-      }
-      if (!resumeClosing(true)) return;
-    }
+    if (event.target.closest('.detail-ui') || !event.isPrimary || event.button !== 0 || !dialog.open || closing) return;
     if (pointer) endGesture(event.timeStamp, true);
     settleWheel();
     trackpad.reset();
@@ -671,6 +695,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   window.addEventListener('wheel', function(event) {
     if (document.querySelector('.shortcuts[open]')) return;
     if (event.ctrlKey || !dialog.open && !wheelGuard) return;
+    if (closing && (!wheelGuard || event.momentum === false)) { finishWheel(); return; }
     // A new finger movement belongs to the page once detail has closed. Only
     // the old inertial tail remains owned by the dismissed photograph.
     if (!dialog.open && event.momentum === false) { finishWheel(); return; }
@@ -742,10 +767,14 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   close.addEventListener('click', () => dismiss(false));
   dialog.addEventListener('cancel', function(event) { event.preventDefault(); dismiss(false); });
   dialog.addEventListener('close', function() {
+    // close()/show() releases modality synchronously but queues a close event.
+    // A reopened dialog is still animating and must retain its image and springs.
+    if (dialog.open) return;
     cancelAnimationFrame(frame); frame = 0;
     clearOpeningTint();
     handoff();
     pointer = null; closing = false; selected = described = -1;
+    dialog.classList.remove('is-closing');
     stage.classList.remove('is-native');
     nativeScroll = false;
     if (!wheelGuard) trackpad.reset();
@@ -762,7 +791,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     const key = event.key.toLowerCase();
     // The dialog handles touch and wheel input. Stop keyboard page scrolling
     // here too, without turning the whole gallery into a viewport-sized clip.
-    if (dialog.open && ['arrowup', 'arrowdown', 'pageup', 'pagedown', 'home', 'end', ' '].includes(key) &&
+    if (dialog.open && !closing && ['arrowup', 'arrowdown', 'pageup', 'pagedown', 'home', 'end', ' '].includes(key) &&
       !(key === ' ' && event.target.closest('button, [role="button"]'))) {
       event.preventDefault();
       return;
@@ -781,7 +810,10 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     }
   });
   window.addEventListener('resize', function() {
-    if (dialog.open) { measure(); if (!closing) reset(zoom, 1); wake(); }
+    if (!dialog.open || closing && dialog.clientWidth === width) return;
+    measure();
+    if (!closing) reset(zoom, 1);
+    wake();
   }, { passive: true });
   window.addEventListener('blur', function() {
     if (pointer) endGesture(performance.now(), true);
