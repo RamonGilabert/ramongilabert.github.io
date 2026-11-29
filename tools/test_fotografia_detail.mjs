@@ -171,7 +171,9 @@ const captionContext = {
   restoreSource() { if (captionContext.source) captionContext.source.style.visibility = ''; captionContext.source = null; },
   origin: { index: 1, rect: { bottom: 488 } },
   render() { captionContext.positionReturnedCaption({ centerY: 400, width: 342 }, 1, 0); },
-  releaseOpening() {}, restoreReturn() {}, restoreFocus() {}, requestAnimationFrame() { return 1; }
+  releaseOpening() {}, restoreReturn() {},
+  restoreFocus() { throw new Error('Settling must not refocus a gallery that is already scrolling.'); },
+  requestAnimationFrame() { return 1; }
 };
 captionContext.position.target = 1;
 vm.createContext(captionContext);
@@ -347,6 +349,8 @@ for (const top of [0, 100, -30]) {
 const keySource = source.match(/  document.addEventListener\('keydown', function\(event\) \{[\s\S]*?\n  \}\);/)?.[0];
 assert.ok(keySource);
 const keyboard = { dialog: { open: true }, opening: false, closing: false,
+  close: { focus(options) { keyboard.focusOptions = options; } },
+  dismiss(interruptible) { keyboard.dismissed = { interruptible }; },
   document: { addEventListener(type, listener) { keyboard.press = listener; } } };
 vm.createContext(keyboard);
 vm.runInContext(keySource, keyboard);
@@ -369,7 +373,20 @@ assert.equal(buttonSpace.prevented, false, 'Space can still activate the Close b
 const inputSpace = keyEvent(' ', 'input');
 keyboard.press(inputSpace);
 assert.equal(inputSpace.prevented, false, 'Editable controls retain their native input behavior.');
+for (const shiftKey of [false, true]) {
+  const tab = { ...keyEvent('Tab'), shiftKey };
+  keyboard.press(tab);
+  assert.equal(tab.prevented, true, 'Tab and Shift+Tab stay on the only lightbox control.');
+  assert.equal(keyboard.focusOptions.preventScroll, true);
+}
+const escape = keyEvent('Escape');
+keyboard.press(escape);
+assert.equal(escape.prevented, true);
+assert.equal(keyboard.dismissed.interruptible, false, 'Escape closes without relying on a native modal.');
 keyboard.closing = true;
+const closingTab = keyEvent('Tab');
+keyboard.press(closingTab);
+assert.equal(closingTab.prevented, false, 'Dismissal releases keyboard focus immediately.');
 const closingPageDown = keyEvent('PageDown');
 keyboard.press(closingPageDown);
 assert.equal(closingPageDown.prevented, false, 'The gallery can scroll before the return settles.');
@@ -403,8 +420,8 @@ touch.closing = false;
 touch.dialog.open = false;
 assert.equal(touchMove(), false, 'The closed dialog does not capture scrolling.');
 
-// Releasing modality retains the same dialog while making the document live.
-// The queued close event cannot clear the same visual layer or rerun autofocus.
+// The lightbox never enters Safari's top layer or creates its fixed backdrop.
+// Dismissal keeps the same visual layer open and releases page input immediately.
 const lifecycleSources = ['presentDialog', 'releaseDialog'].map(name => {
   const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
   assert.ok(body, name);
@@ -414,12 +431,13 @@ const closedSource = source.match(/  dialog.addEventListener\('close', function\
 const layerClasses = new Set();
 const queuedCloses = [];
 const lifecycle = {
-  dialog: { open: true, modal: true, style: { top: '421px' },
+  pageContent: [{ inert: false }, { inert: false }],
+  dialog: { open: false, attributes: {}, style: { top: '421px' },
     classList: { add(name) { layerClasses.add(name); }, remove(name) { layerClasses.delete(name); } },
-    matches() { return this.modal; },
-    close() { this.open = this.modal = false; queuedCloses.push(() => lifecycle.onClose()); },
-    show() { throw new Error('Dismissal must not run dialog autofocus again.'); },
-    showModal() { this.open = this.modal = true; },
+    setAttribute(name, value) { this.attributes[name] = value; },
+    close() { this.open = false; queuedCloses.push(() => lifecycle.onClose()); },
+    show() { throw new Error('Presentation must not run dialog autofocus.'); },
+    showModal() { throw new Error('Presentation must not create a native viewport layer.'); },
     addEventListener(type, callback) { lifecycle.onClose = callback; } },
   document: { get documentElement() {
     throw new Error('The lightbox must not change the root scroll view during presentation or dismissal.');
@@ -430,16 +448,26 @@ const lifecycle = {
 };
 vm.createContext(lifecycle);
 vm.runInContext(lifecycleSources + '\n' + closedSource, lifecycle);
+lifecycle.presentDialog();
+assert.equal(lifecycle.dialog.open, true);
+assert.equal(lifecycle.dialog.attributes['aria-modal'], 'true');
+assert.ok(lifecycle.pageContent.every(element => element.inert), 'The gallery is inaccessible while the lightbox is active.');
 lifecycle.releaseDialog();
 assert.equal(lifecycle.dialog.open, true);
-assert.equal(lifecycle.dialog.modal, false, 'The page stops being inert at the start of dismissal.');
+assert.equal(lifecycle.dialog.attributes['aria-modal'], 'false');
+assert.ok(lifecycle.pageContent.every(element => !element.inert), 'The page stops being inert at the start of dismissal.');
 assert.equal(layerClasses.has('is-closing'), true);
 assert.equal(lifecycle.window.scrollY, 421);
-queuedCloses.shift()();
+assert.equal(queuedCloses.length, 0, 'Starting the return does not close and reopen the rendered dialog.');
+lifecycle.window.scrollY = 521;
 lifecycle.presentDialog();
-assert.equal(lifecycle.dialog.style.top, '421px', 'The modal uses the existing page position without a fixed viewport layer.');
-assert.equal(lifecycle.dialog.modal, true, 'An interrupted return becomes modal again immediately.');
+assert.equal(lifecycle.dialog.style.top, '521px', 'Reopening anchors at the current page position.');
+assert.ok(lifecycle.pageContent.every(element => element.inert), 'An interrupted return contains focus again immediately.');
 assert.equal(layerClasses.has('is-closing'), false);
+assert.equal(queuedCloses.length, 0);
+// A completed return still queues a close event. A new image can open first.
+lifecycle.dialog.close();
+lifecycle.presentDialog();
 queuedCloses.shift()();
 
 const wheelSource = source.match(/  window.addEventListener\('wheel', function\(event\) \{[\s\S]*?\n  \}, \{ capture: true, passive: false \}\);/)?.[0];

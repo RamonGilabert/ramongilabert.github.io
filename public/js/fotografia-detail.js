@@ -17,6 +17,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   const gallery = document.querySelector('.photographs');
   const status = dialog.querySelector('.detail-status');
   const announcement = document.querySelector('.announcement');
+  const pageContent = [...document.body.children].filter(element => element !== dialog && !element.inert);
   const touchInput = window.matchMedia('(any-pointer: coarse)');
   const panels = new Map();
   const decoded = new Map();
@@ -141,22 +142,21 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function presentDialog() {
-    // Keep Safari's root scroll view unchanged. Input is contained by the
-    // dialog; toggling page overscroll also changes its native bounce state.
+    // Keep one ordinary page layer. showModal() creates a viewport backdrop
+    // and changes Safari's page compositing, even with an absolute dialog.
     dialog.style.top = window.scrollY + 'px';
     dialog.classList.remove('is-closing');
-    if (dialog.open && !dialog.matches(':modal')) dialog.close();
-    if (!dialog.open) dialog.showModal();
+    dialog.open = true;
+    dialog.setAttribute('aria-modal', 'true');
+    pageContent.forEach(element => { element.inert = true; });
   }
 
   function releaseDialog() {
-    // Return the page's native input immediately. The same dialog and decoded
-    // image keep animating as a nonmodal, pointer-transparent visual layer.
+    // Release input without closing/reopening or moving the visual layer
+    // between the browser's top layer and the scrolling document.
     dialog.classList.add('is-closing');
-    dialog.close();
-    // show() would run autofocus again and can scroll Safari to the dialog.
-    // Only keep the existing pixels visible; do not start another interaction.
-    dialog.open = true;
+    dialog.setAttribute('aria-modal', 'false');
+    pageContent.forEach(element => { element.inert = false; });
     restoreFocus();
   }
 
@@ -404,7 +404,6 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (closing && shade.value < .003 && (returning ? zoom.value === 0 && y.value === 0 && Math.abs(position.value - position.target) < .001 : fade.value < .002)) {
       handoff();
       dialog.close();
-      restoreFocus();
       return;
     }
     if (moving || revealStarted >= 0 || coverStarted >= 0 || closing) frame = requestAnimationFrame(tick);
@@ -776,9 +775,11 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   close.addEventListener('click', () => dismiss(false));
   dialog.addEventListener('cancel', function(event) { event.preventDefault(); dismiss(false); });
   dialog.addEventListener('close', function() {
-    // Releasing modality queues a close event while the visual layer stays open.
-    // A reopened dialog is still animating and must retain its image and springs.
+    // A completed close can be followed immediately by another open, before
+    // this event arrives. Do not clear that new image or its springs.
     if (dialog.open) return;
+    dialog.removeAttribute('aria-modal');
+    pageContent.forEach(element => { element.inert = false; });
     cancelAnimationFrame(frame); frame = 0;
     clearOpeningTint();
     handoff();
@@ -789,7 +790,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (!wheelGuard) trackpad.reset();
     panels.forEach(function(panel) { panel.exposure?.remove(); panel.element.remove(); });
     panels.clear(); decoded.clear();
-    restoreFocus();
+    if (dialog.contains(document.activeElement)) restoreFocus();
     window.dispatchEvent(new CustomEvent('photochange', { detail: { index: null } }));
   });
 
@@ -797,6 +798,18 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing ||
       event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
     const key = event.key.toLowerCase();
+    if (key === 'escape' && (opening || dialog.open && !closing)) {
+      event.preventDefault();
+      dismiss(false);
+      return;
+    }
+    // Close is the only tab stop. Keep keyboard focus in the active lightbox
+    // without promoting the dialog into Safari's viewport-sized top layer.
+    if (key === 'tab' && dialog.open && !closing) {
+      event.preventDefault();
+      close.focus({ preventScroll: true });
+      return;
+    }
     // The dialog handles touch and wheel input. Stop keyboard page scrolling
     // here too, without turning the whole gallery into a viewport-sized clip.
     if (dialog.open && !closing && ['arrowup', 'arrowdown', 'pageup', 'pagedown', 'home', 'end', ' '].includes(key) &&
@@ -804,7 +817,6 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       event.preventDefault();
       return;
     }
-    if (key === 'escape' && opening) { event.preventDefault(); dismiss(); }
     if (key === 'b' && !event.repeat) {
       event.preventDefault();
       background = background === 'black' ? 'white' : 'black';

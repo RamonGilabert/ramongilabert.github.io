@@ -130,7 +130,6 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
   touch-action: none;
 }
 .detail[data-background='black'] { --detail-paper: #000; --detail-ink: rgba(247, 247, 245, .5); }
-.detail::backdrop { background: transparent; }
 .detail.is-closing, .detail.is-closing * { pointer-events: none; }
 .detail > .detail-panel { z-index: 1; }
 .detail-background { position: absolute; inset: 0; background: var(--detail-paper); pointer-events: none; transition: background-color 200ms; }
@@ -156,7 +155,7 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
 /* MARK: - Quiet navigation */
 
 /* Temporary release marker while checking the iOS viewport. */
-.build-version { position: fixed; top: max(12px, env(safe-area-inset-top)); left: var(--edge); z-index: 20; color: var(--quiet); font-size: 12px; line-height: 1; pointer-events: none; }
+.build-version { position: fixed; top: max(12px, env(safe-area-inset-top)); left: var(--edge); z-index: 9; color: var(--quiet); font-size: 12px; line-height: 1; pointer-events: none; }
 .detail .build-version { position: absolute; color: var(--detail-ink); }
 
 .home-return {
