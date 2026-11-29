@@ -25,6 +25,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
   const homeReturn = document.querySelector('.home-return');
   let introductionMeasure = '';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const touchInput = window.matchMedia('(any-pointer: coarse)');
   const scrollTimeline = CSS.supports('animation-timeline: scroll(root block)') && CSS.supports('animation-range: 0px 1px');
   const photographs = [];
   const detail = createDetail(photographs, reducedMotion, stopAnimations, ensurePhotoVisible);
@@ -245,8 +246,8 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
       photo.column = column;
       photo.span = span;
       photo.width = grid ? (roomWidth - gap * (count - 1)) / count : unit * span + gap * (span - 1);
-      photo.speed = grid || list || reducedMotion.matches ? 0 : mobile ?
-        (scrollTimeline ? mobileSpeeds[index % mobileSpeeds.length] : 0) : columnSpeeds[Math.min(3, Math.floor(column / 3))];
+      photo.speed = grid || list || reducedMotion.matches || (mobile || touchInput.matches) && !scrollTimeline ? 0 :
+        mobile ? mobileSpeeds[index % mobileSpeeds.length] : columnSpeeds[Math.min(3, Math.floor(column / 3))];
       photo.element.style.width = photo.width + 'px';
       photo.image.sizes = Math.ceil(photo.width) + 'px';
     });
@@ -297,7 +298,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
     photographs.forEach(function(photo) {
       photo.drift = driftAt(photo, window.scrollY);
       paint(photo);
-      photo.nativeParallax = mobile && scrollTimeline && photo.speed > 0;
+      photo.nativeParallax = scrollTimeline && photo.speed > 0;
       if (photo.nativeParallax) {
         const range = parallaxRange(photo, roomTop, viewport);
         photo.element.style.setProperty('--photo-x', photo.x + 'px');
@@ -321,6 +322,12 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
 
   function requestFrame() {
     if (!frame) frame = requestAnimationFrame(draw);
+  }
+
+  function scrollFrame() {
+    // Touch galleries have no rail to update. The browser owns their scrolling
+    // and parallax at every width, including iPad landscape and split view.
+    if (!touchInput.matches && window.innerWidth > 700) requestFrame();
   }
 
   function driftAt(photo, scroll) {
@@ -429,7 +436,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
   }
 
   rail.addEventListener('pointerenter', function(event) {
-    if (!places.length) return;
+    if (!places.length || event.pointerType === 'touch') return;
     const bounds = places[0].button.getBoundingClientRect();
     railTop = bounds.top;
     railStep = bounds.height;
@@ -592,14 +599,15 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
   legendButton.addEventListener('click', toggleLegend);
   layoutButton.addEventListener('click', toggleMobileLayout);
   window.addEventListener('pagehide', stopEntrance);
-  window.addEventListener('scroll', requestFrame, { passive: true });
+  window.addEventListener('scroll', scrollFrame, { passive: true });
   window.addEventListener('wheel', interruptMotion, { passive: true });
   window.addEventListener('touchstart', interruptMotion, { passive: true });
   window.addEventListener('resize', function() {
-    // Mobile browser bars change height during a swipe. Keep the gallery's
+    // Touch browser bars change height during a swipe. Keep the gallery's
     // geometry stable; the ResizeObserver still handles width/orientation changes.
-    if (window.innerWidth > 700 && viewport !== window.innerHeight) { stopAnimations(); layout(); }
+    if (!touchInput.matches && window.innerWidth > 700 && viewport !== window.innerHeight) { stopAnimations(); layout(); }
   }, { passive: true });
+  touchInput.addEventListener('change', function() { stopAnimations(); layout(); });
   reducedMotion.addEventListener('change', function() { stopAnimations(); layout(); });
   document.addEventListener('keydown', function(event) {
     if (detail.isOpen) return;

@@ -231,8 +231,8 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
   .detail-info { min-height: 0; bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px)); }
 }
 
-@media (hover: none) {
-  .location::after { opacity: 1; transform: none; }
+@media (any-pointer: coarse), (hover: none) {
+  .locations { display: none; }
 }
 
 
