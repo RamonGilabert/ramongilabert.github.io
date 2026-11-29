@@ -1,4 +1,4 @@
-import { settings, developText, arrive } from './site.js?v=67';
+import { settings, developText, arrive } from './site.js?v=70';
 
 // The homepage and not-found page use the same line-by-line entrance.
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');

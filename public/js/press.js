@@ -4,6 +4,7 @@ import { advanceSpring } from './fotografia-motion.js?v=49';
 export function connectPressFeedback(reducedMotion) {
   const selector = 'a[data-page-link], .home-contact, .detail-close, .print';
   const states = new Map();
+  const bindings = new Map();
   let pressed = null, frame = 0, previous = 0;
 
   function tick(now) {
@@ -21,11 +22,21 @@ export function connectPressFeedback(reducedMotion) {
     if (moving) frame = requestAnimationFrame(tick);
   }
 
+  function wake() {
+    if (!frame) { previous = performance.now(); frame = requestAnimationFrame(tick); }
+  }
+
   function target(element, value) {
     if (reducedMotion.matches) return;
+    const binding = bindings.get(element);
+    if (binding) {
+      binding.state.target = value;
+      binding.wake();
+      return;
+    }
     if (!states.has(element)) states.set(element, { value: 1, target: 1, velocity: 0 });
     states.get(element).target = value;
-    if (!frame) { previous = performance.now(); frame = requestAnimationFrame(tick); }
+    wake();
   }
 
   function release() {
@@ -64,13 +75,34 @@ export function connectPressFeedback(reducedMotion) {
     cancelAnimationFrame(frame); frame = 0; pressed = null;
     states.forEach((state, element) => element.style.removeProperty('--press-scale'));
     states.clear();
+    bindings.forEach(function(binding) {
+      binding.state.target = 1;
+      binding.wake();
+    });
   }
   window.addEventListener('pagehide', reset);
   reducedMotion.addEventListener('change', function() { if (reducedMotion.matches) reset(); });
 
   return {
+    // A returning photo is drawn by the lightbox. Route native thumbnail input
+    // to its live spring, then hand that same state back when the layer leaves.
+    bind(element, state, animate) {
+      states.delete(element);
+      element.style.removeProperty('--press-scale');
+      const binding = { state, wake: animate };
+      bindings.set(element, binding);
+      return function() {
+        if (bindings.get(element) !== binding) return;
+        bindings.delete(element);
+        if (reducedMotion.matches) return;
+        states.set(element, { ...state });
+        element.style.setProperty('--press-scale', state.value);
+        wake();
+      };
+    },
     take(element) {
-      const state = states.get(element) || { value: 1, velocity: 0 };
+      const state = bindings.get(element)?.state || states.get(element) || { value: 1, velocity: 0 };
+      bindings.delete(element);
       states.delete(element);
       element.style.removeProperty('--press-scale');
       if (pressed?.element === element) pressed = null;

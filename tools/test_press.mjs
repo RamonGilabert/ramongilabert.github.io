@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { connectPressFeedback } from '../public/js/press.js';
+import { advanceSpring } from '../public/js/fotografia-motion.js';
 
 function setup(reduced = false) {
   const document = new EventTarget(), window = new EventTarget(), motion = new EventTarget();
@@ -92,6 +93,54 @@ for (const photo of [false, true]) {
   send(test.document, 'pointermove', button, { clientY: 50 });
   test.settle();
   assert.equal(button.scale, 1, 'Scrolling or dragging away releases the press.');
+}
+
+// While the lightbox returns, native thumbnail input owns the visible layer's
+// existing spring. Finishing the return during a held press must be seamless.
+{
+  const test = setup(), photo = element(true);
+  const visible = { value: .989, target: 1, velocity: .16 };
+  let wakes = 0;
+  const release = test.feedback.bind(photo, visible, () => { wakes++; });
+  send(test.document, 'pointerdown', photo);
+  assert.equal(visible.target, .97);
+  assert.equal(visible.value, .989, 'Retargeting does not reset the visible size.');
+  assert.equal(visible.velocity, .16, 'Retargeting preserves the release velocity.');
+  assert.equal(wakes, 1);
+  assert.equal(test.frames.size, 0, 'The gallery cannot advance a spring owned by the returning layer.');
+  advanceSpring(visible, .032, 38);
+  const handoff = { ...visible };
+  release();
+  assert.equal(photo.scale, handoff.value, 'The real thumbnail appears at the held size in the same frame.');
+  test.step();
+  advanceSpring(handoff, .016, 38);
+  assert.equal(photo.scale, handoff.value, 'The gallery continues with the exact incoming velocity.');
+  assert.notEqual(visible.value, handoff.value, 'The two owners never advance the same state twice.');
+  test.settle();
+  assert.equal(photo.scale, .97, 'A held finger stays down across completed dismissal.');
+  send(test.document, 'pointerup', photo);
+  test.settle();
+  assert.equal(photo.scale, 1, 'Release still works after ownership changes.');
+}
+
+// Reopening takes ownership directly; a later cleanup cannot create a second
+// spring or overwrite the current press. Cancellation uses the same path.
+{
+  const test = setup(), photo = element(true);
+  const visible = { value: .984, target: 1, velocity: -.1 };
+  const release = test.feedback.bind(photo, visible, () => {});
+  send(test.document, 'pointerdown', photo);
+  send(test.document, 'pointercancel', photo);
+  assert.equal(visible.target, 1);
+  send(test.document, 'pointerdown', photo);
+  const taken = test.feedback.take(photo);
+  assert.equal(taken.value, visible.value);
+  assert.equal(taken.velocity, visible.velocity);
+  release();
+  assert.equal(test.frames.size, 0, 'Reopening keeps the spring in the lightbox.');
+  assert.equal(photo.scale, 1);
+  send(test.document, 'pointerup', photo);
+  assert.equal(test.frames.size, 0, 'An old release cannot create a competing spring after take.');
 }
 
 {

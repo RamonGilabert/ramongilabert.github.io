@@ -1,6 +1,6 @@
 import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from './fotografia-motion.js?v=68';
 import { createExposure } from './photographic.js?v=47';
-import { settings, pressFeedback } from './site.js?v=67';
+import { settings, pressFeedback } from './site.js?v=70';
 import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=2';
 
 // One spring loop owns the photograph and its presentation. Browsers without
@@ -164,7 +164,8 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     // A thumbnail can extend under Safari's toolbar. Its returning image must
     // leave the horizontal scroller to reach it while the page scrolls.
     const panel = panelAt(index);
-    returnPanel = { index, panel, scroll: window.scrollY, lastScroll: window.scrollY };
+    const releasePress = pressFeedback.bind(photographs[index].print, press, wake);
+    returnPanel = { index, panel, releasePress, scroll: window.scrollY, lastScroll: window.scrollY };
     dialog.style.top = window.scrollY + 'px';
     dialog.append(panel.element);
     panel.element.style.transform = 'translate3d(' + ((index - position.value) * stride + pullX.value) + 'px,' + y.value + 'px,0)';
@@ -173,6 +174,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function restoreReturn() {
     if (!returnPanel) return;
     const { index, panel } = returnPanel;
+    returnPanel.releasePress();
     const travel = 1 - zoom.value;
     const offset = returnPanel.scroll - window.scrollY;
     if (offset && travel > 0) {
@@ -505,6 +507,9 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     const progress = exposureProgress(now);
     exposureRed *= closingTintAt(frozenProgress, progress, now - closingStarted);
     if (revealStarted >= 0) revealStarted = progress < 1 ? now - progress * 2400 : -1;
+    // The visible return already owns this press value and velocity. Taking
+    // the binding keeps that spring here instead of handing it to the gallery.
+    if (returnPanel) pressFeedback.take(photographs[returnPanel.index].print);
     restoreReturn();
     presentDialog();
     closing = returning = false;

@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull } from '../public/js/fotografia-motion.js';
 import { measureLightbox } from '../public/js/lightbox-layout.js';
+import { connectPressFeedback } from '../public/js/press.js';
 
 const source = await fs.readFile(new URL('../public/js/fotografia-detail.js', import.meta.url), 'utf8');
 const resume = source.match(/  function resumeClosing\(freshInput = false\) \{[\s\S]*?\n  \}/)?.[0];
@@ -12,7 +13,7 @@ assert.ok(resume && pointerDown && openSource);
 
 const spring = (value, velocity = 0) => ({ value, velocity, target: 0 });
 const context = {
-  closing: true, returning: true, closeCanInterrupt: false,
+  closing: true, returning: true, closeCanInterrupt: false, returnPanel: null,
   performance: { now: () => 250 }, exposureProgress: () => .8,
   exposureRed: 1, closingTintAt: () => .4, frozenProgress: .7, closingStarted: 100,
   revealStarted: -1, coverStarted: -1, pointer: null, selected: 0, opening: false,
@@ -340,6 +341,27 @@ const returnSources = ['liftReturn', 'restoreReturn', 'render'].map(name => {
   assert.ok(body, name);
   return body;
 }).join('\n');
+const pressDocument = new EventTarget(), pressWindow = new EventTarget(), pressMotion = new EventTarget();
+pressMotion.matches = false;
+const pressFrames = new Map();
+let pressTime = 0, pressFrameId = 0;
+Object.assign(globalThis, { document: pressDocument, window: pressWindow,
+  performance: { now: () => pressTime },
+  requestAnimationFrame(callback) { pressFrames.set(++pressFrameId, callback); return pressFrameId; },
+  cancelAnimationFrame(id) { pressFrames.delete(id); } });
+const returnFeedback = connectPressFeedback(pressMotion);
+function galleryPrint() {
+  const styles = new Map();
+  return { tagName: 'A', closest() { return this; },
+    style: { setProperty: (key, value) => styles.set(key, value), removeProperty: key => styles.delete(key) },
+    get scale() { return Number(styles.get('--press-scale') ?? 1); } };
+}
+function pressOn(element, type, properties = {}) {
+  const event = new Event(type);
+  Object.defineProperty(event, 'target', { value: element });
+  Object.assign(event, { isPrimary: true, button: 0, pointerId: 1, clientX: 120, clientY: 650 }, properties);
+  pressDocument.dispatchEvent(event);
+}
 const returnContext = {
   returnPanel: null, nativeScroll: false, closing: true, returning: true, pointer: null, wheelDragging: false,
   position: spring(2.2, -.4), pullX: spring(22, 180), y: spring(150, -60), zoom: spring(.3, -.2), press: spring(1),
@@ -347,7 +369,8 @@ const returnContext = {
   width: 390, height: 700, stride: 414, exposureIndex: -1, revealStarted: -1,
   origin: { index: 2, rect: { left: 90, top: 650, width: 250, height: 187.5, bottom: 837.5 } },
   window: { scrollY: 421 }, settings: { red: false },
-  photographs: Array.from({ length: 5 }, () => ({ ratio: .75 })),
+  photographs: Array.from({ length: 5 }, () => ({ ratio: .75, print: galleryPrint() })),
+  pressFeedback: returnFeedback, wake() {},
   panels: new Map(), slots: [],
   stage: { scrollLeft: 0 }, backdrop: { style: {} }, track: { style: {} },
   close: { style: {} }, info: { style: {} },
@@ -357,6 +380,7 @@ const returnContext = {
   clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
   panelAt(index) { return returnContext.panels.get(index); }
 };
+returnContext.press.target = 1;
 for (let index = 0; index < 5; index++) {
   const slot = { index, append(element) { element.parent = this; } };
   const element = { parent: slot, style: {}, setAttribute() {} };
@@ -399,6 +423,25 @@ assert.equal(returningPanel.element.parent, returnContext.dialog, 'The returning
 assert.equal(returnContext.dialog.style.top, '421px', 'The absolute layer stays at the current page position.');
 assert.ok(Math.abs(returnBounds().left - beforeLift.left) < 1e-9, 'Moving the node preserves its horizontal position.');
 assert.equal(returnBounds().bottom, beforeLift.bottom, 'Moving the node preserves its bottom edge, even outside the viewport.');
+
+// Test the visible returning print, not just whether a click eventually opens.
+// Native thumbnail input must retarget this layer while dismissal is running.
+const thumb = returnContext.photographs[2].print;
+const restingTransform = returningPanel.print.style.transform;
+pressOn(thumb, 'pointerdown');
+advanceSpring(returnContext.press, .016, 38);
+returnContext.render(32);
+assert.notEqual(returningPanel.print.style.transform, restingTransform,
+  'A down press changes the VISIBLE returning photograph before dismissal completes.');
+assert.ok(returnContext.press.value < 1 && returnContext.press.value > .97);
+assert.equal(returnContext.closing, true, 'Press feedback does not prematurely reopen the lightbox.');
+assert.equal(returnContext.zoom.target, 0, 'The return trajectory is independent of press feedback.');
+assert.equal(pressFrames.size, 0, 'Only the lightbox loop advances the bound press spring.');
+pressOn(thumb, 'pointermove', { clientY: 670 });
+assert.equal(returnContext.press.target, 1, 'A scroll releases the visible press immediately.');
+for (let i = 0; i < 100; i++) advanceSpring(returnContext.press, .016, 38);
+returnContext.render(48);
+assert.equal(returningPanel.print.style.transform, restingTransform);
 returnContext.photographs[2].image = { getBoundingClientRect() {
   return { left: 90, top: 532, width: 250, height: 187.5, bottom: 719.5 };
 } };
