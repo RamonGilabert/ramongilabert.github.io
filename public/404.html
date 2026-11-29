@@ -9,31 +9,17 @@
     <link rel='preload' href='/fonts/Graphik-Regular-Web.woff2' as='font' type='font/woff2' crossorigin>
     <script src='/js/site-head.js?v=45'></script>
     <link rel='stylesheet' href='/css/site.css?v=45'>
+    <link rel='stylesheet' href='/css/index.css?v=45'>
     <script src='/js/text-entry.js?v=2' type='module'></script>
     <title>Not Found — Ramon Gilabert</title>
-    <style>
-      html { scrollbar-gutter: auto; }
-      .not-found {
-        display: grid;
-        place-items: center;
-        min-height: 100svh;
-        padding: 24px;
-        font-size: var(--title-size);
-        line-height: 1.35;
-        text-align: center;
-      }
-      .not-found h1 { margin: 0; font: inherit; }
-      .not-found a { display: block; transition: opacity 200ms; }
-      .not-found a:hover { opacity: .5; }
-    </style>
   </head>
   <body class='not-found'>
-    <main>
-      <h1 class='home-line'>Not Found</h1>
-      <nav aria-label='Site navigation'>
-        <a class='home-line' href='/' data-page-link>Ramon Gilabert</a>
-        <a class='home-line' href='/fotografia/' data-page-link>Fotografia</a>
-      </nav>
+    <main class='home-page'>
+      <div class='home-identity'>
+        <h1 class='home-name home-line'>Not Found</h1>
+        <p class='home-role home-line'><a href='/' data-page-link>Ramon Gilabert</a></p>
+      </div>
+      <a class='home-photo home-line' href='/fotografia/' data-page-link>Fotografia</a>
     </main>
   </body>
 </html>
