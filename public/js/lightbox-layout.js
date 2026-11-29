@@ -1,4 +1,4 @@
-// Shared photograph frame for the gallery lightbox and the not-found page.
+// Photograph frame for the gallery lightbox.
 export function measureLightbox(view) {
   const width = view.clientWidth;
   const height = view.clientHeight;
