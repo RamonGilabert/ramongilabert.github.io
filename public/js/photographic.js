@@ -1,5 +1,5 @@
 import { developmentAt } from './fotografia-motion.js?v=45';
-import { createPhotoExposure } from './photographic-webgl.js?v=45';
+import { createPhotoExposure } from './photographic-webgl.js?v=47';
 
 // The same exposure curve for a photograph, or a grain mask for flat ink.
 let nextExposure = 0;

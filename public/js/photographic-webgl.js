@@ -49,6 +49,7 @@ export function createPhotoExposure(image) {
   activeContexts++;
   let removed = false;
   let lost = false;
+  let fallbackOpacity = 0;
   const shaders = [];
   let program, buffer, texture;
   function remove() {
@@ -104,21 +105,30 @@ export function createPhotoExposure(image) {
     gl.uniform1i(gl.getUniformLocation(program, 'photograph'), 0);
     const uniforms = Object.fromEntries(['intercept', 'saturation', 'tint', 'opacity'].map(name => [name, gl.getUniformLocation(program, name)]));
 
-    canvas.addEventListener('webglcontextlost', function() { lost = true; canvas.hidden = true; });
+    canvas.addEventListener('webglcontextlost', function() {
+      if (removed) return;
+      lost = true;
+      image.style.opacity = fallbackOpacity;
+      canvas.hidden = true;
+    });
     image.parentElement.append(canvas);
     return {
       filter: 'none',
       update(progress, redEnabled) {
         const state = developmentAt(progress);
+        fallbackOpacity = state.ink;
         if (lost || gl.isContextLost()) { canvas.hidden = true; return state.ink; }
         gl.uniform1f(uniforms.intercept, state.intercept);
         gl.uniform1f(uniforms.saturation, state.saturation);
         gl.uniform1f(uniforms.tint, Number(redEnabled) * state.tint);
         gl.uniform1f(uniforms.opacity, state.opacity);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-        // The accessible source image keeps its layout and yields its pixels
-        // to the temporary canvas only for the duration of this reveal.
-        return 0;
+        // Once every pixel is opaque, paint the decoded image underneath and
+        // fade the canvas away. Removing a canvas must never uncover an image
+        // that the browser has not yet composited (visible as a Safari flash).
+        const handoff = Math.max(0, Math.min(1, (progress - .92) / .08));
+        canvas.style.opacity = 1 - handoff * handoff * (3 - 2 * handoff);
+        return progress >= .92 ? 1 : 0;
       },
       remove
     };

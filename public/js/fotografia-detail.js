@@ -1,6 +1,6 @@
 import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, closingTintAt } from './fotografia-motion.js?v=45';
-import { createExposure } from './photographic.js?v=45';
-import { settings } from './site.js?v=45';
+import { createExposure } from './photographic.js?v=47';
+import { settings } from './site.js?v=47';
 import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=1';
 
 // One spring loop owns the photograph and its presentation. Browsers without
@@ -48,6 +48,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   let wheelGuard = false, wheelPulling = false, wheelTimer = 0;
   let nativeScroll = false;
   let wheelDragging = false;
+  let openingTint = null;
 
   function reset(state, value) {
     state.value = state.target = value;
@@ -143,6 +144,33 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     opener.removeAttribute('aria-busy');
     opener.style.removeProperty('--opening-red');
     opener.style.removeProperty('--opening-filter');
+  }
+
+  function clearOpeningTint() {
+    if (!openingTint) return;
+    openingTint.animations.forEach(animation => animation.cancel());
+    openingTint.layer.remove();
+    openingTint = null;
+  }
+
+  function fadeOpeningTint(panel, appearance) {
+    clearOpeningTint();
+    if (reducedMotion.matches || openingEffect === 'detail' ||
+      appearance.opacity === 0 && appearance.filter === 'none') return;
+    // Keep the hover treatment inside the moving print, so it scales with it.
+    const layer = document.createElement('span');
+    layer.className = 'detail-tint';
+    layer.setAttribute('aria-hidden', 'true');
+    panel.print.append(layer);
+    const timing = { duration: 450, easing: 'ease', fill: 'both' };
+    const tint = { layer, animations: [
+      layer.animate([{ opacity: appearance.opacity }, { opacity: 0 }], timing),
+      panel.image.animate([{ filter: appearance.filter }, { filter: 'none' }], timing)
+    ] };
+    openingTint = tint;
+    Promise.all(tint.animations.map(animation => animation.finished.catch(() => {}))).then(function() {
+      if (openingTint === tint) clearOpeningTint();
+    });
   }
 
   function restoreFocus() {
@@ -334,8 +362,10 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     opener = photographs[index].print;
     const keyboard = options.keyboard ?? (!options.reveal && document.activeElement === opener && opener.matches(':focus-visible'));
     focusReturn = keyboard ? opener : gallery;
-    opener.style.setProperty('--opening-red', getComputedStyle(opener, '::after').opacity);
-    opener.style.setProperty('--opening-filter', getComputedStyle(photographs[index].image).filter);
+    const appearance = { opacity: Number(getComputedStyle(opener, '::after').opacity),
+      filter: getComputedStyle(photographs[index].image).filter };
+    opener.style.setProperty('--opening-red', appearance.opacity);
+    opener.style.setProperty('--opening-filter', appearance.filter);
     opener.classList.add('is-opening');
     opener.setAttribute('aria-busy', 'true');
     const image = await load(index);
@@ -365,6 +395,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     describe(index);
     measure();
     render(performance.now());
+    fadeOpeningTint(panels.get(index), appearance);
     stage.focus({ preventScroll: true });
     wake();
   }
@@ -650,6 +681,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   dialog.addEventListener('cancel', function(event) { event.preventDefault(); dismiss(false); });
   dialog.addEventListener('close', function() {
     cancelAnimationFrame(frame); frame = 0;
+    clearOpeningTint();
     handoff();
     pointer = null; closing = false; selected = described = -1;
     stage.classList.remove('is-native');
@@ -687,9 +719,10 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     finishWheel();
   });
   reducedMotion.addEventListener('change', function() {
-    if (reducedMotion.matches) { coverStarted = revealStarted = -1; if (!closing) shade.target = 1; }
+    if (reducedMotion.matches) { clearOpeningTint(); coverStarted = revealStarted = -1; if (!closing) shade.target = 1; }
     wake();
   });
+  window.addEventListener('pagehide', clearOpeningTint);
 
   return { open: open, close: () => dismiss(false), preload: load, get isOpen() { return dialog.open || opening; } };
 }

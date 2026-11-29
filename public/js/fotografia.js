@@ -1,9 +1,9 @@
 // Fotografia — a thirteen-column room and a shortest-column contact sheet.
 // Native scrolling. No animation dependencies. All geometry is cached on layout.
 import { settle, transitionPlans, parallaxGap } from './fotografia-motion.js?v=45';
-import { createDetail } from './fotografia-detail.js?v=45';
-import { develop } from './photographic.js?v=45';
-import { settings, developText, arrive } from './site.js?v=45';
+import { createDetail } from './fotografia-detail.js?v=47';
+import { develop } from './photographic.js?v=47';
+import { settings, developText, arrive } from './site.js?v=47';
 import { connectPhotoLinks } from './fotografia-links.js?v=45';
 import { followingTop } from './fotografia-layout.js?v=45';
 
@@ -172,7 +172,7 @@ import { followingTop } from './fotografia-layout.js?v=45';
 
   // Keep balanced, responsive wrapping, then give each visual line its own fade.
   function wrapIntroduction() {
-    const measure = introduction.clientWidth + '/' + document.fonts.status;
+    const measure = introduction.clientWidth + '/' + getComputedStyle(introduction).fontSize + '/' + document.fonts.status;
     if (measure === introductionMeasure) return;
     introductionMeasure = measure;
     const text = document.createTextNode(introductionCopy);
@@ -222,17 +222,19 @@ import { followingTop } from './fotografia-layout.js?v=45';
     guides.style.setProperty('--column-step', (guideWidth + gap) + 'px');
     const heights = Array(grid ? count : 13).fill(0);
     const air = mobile ? mode.space : clamp(roomWidth * .07, 64, 120);
+    const extraSpan = 1.5 * (1 - clamp((window.innerWidth - 700) / 500, 0, 1));
     let cursor = 0;
 
     // Write all widths together, then measure captions in one read pass. This
     // handles the larger type and wrapping without layout reads while scrolling.
     photographs.forEach(function(photo, index) {
       const span = mobile ? mode.spans[index % mode.spans.length] :
-        (photo.random < .10 && photo.ratio < 1 ? 5 : 4);
+        Math.min(6, (photo.random < .10 && photo.ratio < 1 ? 5 : 4) + extraSpan);
       let column = mobile ? mode.columns[index % mode.columns.length] :
         Math.min(columns[index % columns.length], 13 - span);
       if (!mobile && !grid && index) {
         const previous = photographs[index - 1];
+        if (index === 1) column = Math.max(column, Math.min(13 - span, previous.column + previous.span + 2));
         // Nearby prints leave two empty columns when the room allows it.
         const right = previous.column + previous.span;
         const left = previous.column - span;

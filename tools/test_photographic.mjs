@@ -52,15 +52,29 @@ globalThis.document = {
 };
 
 // Texture upload happens once; animation only changes uniforms and draws.
-const exposure = createPhotoExposure(node());
+const sourceImage = node();
+const exposure = createPhotoExposure(sourceImage);
 const context = contexts.at(-1), canvas = canvases.at(-1);
 assert.equal(context.options.premultipliedAlpha, true, 'Safari must composite premultiplied pixels.');
-for (const progress of [0, .2, .5, 1]) assert.equal(exposure.update(progress, false), 0);
+for (const progress of [0, .2, .5]) assert.equal(exposure.update(progress, false), 0);
+assert.equal(exposure.update(1, false), 1);
 assert.equal(context.uploads, 1);
 assert.equal(context.draws, 4);
 assert.equal(context.uniforms.get('saturation'), 1);
 assert.equal(context.uniforms.get('opacity'), 1);
+// The original is already painted while an opaque canvas still covers it.
+// Both remain present throughout the handoff, so cleanup cannot expose paper.
+assert.equal(exposure.update(.92, false), 1);
+assert.equal(canvas.style.opacity, 1);
+let previousOpacity = 1;
+for (const progress of [.94, .96, .98, 1]) {
+  assert.equal(exposure.update(progress, false), 1);
+  assert.ok(canvas.style.opacity <= previousOpacity);
+  previousOpacity = canvas.style.opacity;
+}
+assert.equal(canvas.style.opacity, 0);
 canvas.lose();
+assert.equal(sourceImage.style.opacity, 1, 'Context loss reveals the source immediately, before the next frame.');
 assert.equal(exposure.update(1, false), 1, 'A lost GPU context restores the actual photograph.');
 assert.equal(canvas.hidden, true);
 exposure.remove(); exposure.remove();

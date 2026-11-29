@@ -1,4 +1,4 @@
-import { develop } from './photographic.js?v=45';
+import { develop } from './photographic.js?v=47';
 import { createPageTransitions } from './page-transitions.js?v=45';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
