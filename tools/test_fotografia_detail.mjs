@@ -160,7 +160,7 @@ const captionContext = {
   selected: -1, source: null, status: {}, dialog: { open: true, close() { captionContext.closed = true; } },
   openingEffect: 'page', closing: false, returning: true, exposureIndex: 1, returnedCaption: null,
   position: spring(1), zoom: spring(.04), y: spring(1), shade: spring(.2), fade: spring(1),
-  ink: spring(0), caption: spring(0), described: 1, states: [],
+  ink: spring(0), caption: spring(0), press: spring(1), described: 1, states: [],
   pointer: null, wheelDragging: false, frame: 0, previousTime: 0, height: 844,
   coverStarted: -1, revealStarted: -1, reducedMotion: { matches: false },
   window: { dispatchEvent() {} }, CustomEvent: class {},
