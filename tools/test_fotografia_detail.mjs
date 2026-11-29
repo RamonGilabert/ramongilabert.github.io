@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import { advanceSpring } from '../public/js/fotografia-motion.js';
 
 const source = await fs.readFile(new URL('../public/js/fotografia-detail.js', import.meta.url), 'utf8');
 const resume = source.match(/  function resumeClosing\(freshInput = false\) \{[\s\S]*?\n  \}/)?.[0];
@@ -99,6 +100,85 @@ assert.equal(openingContext.opening, false);
 assert.equal(openingContext.openingEffect, 'page');
 assert.equal(openingContext.handoffs, 1, 'Only the winning tap replaces the old print.');
 
+// Use the actual caption lifecycle with the actual async opener. A new photo
+// used to cancel the old caption's fade in the same turn that started it.
+function captionElement() {
+  const animations = [];
+  return {
+    animations,
+    opacity() {
+      const active = animations.findLast(animation => !animation.cancelled);
+      return active ? Number(active.keyframes[0].opacity) + active.progress *
+        (Number(active.keyframes[1].opacity) - Number(active.keyframes[0].opacity)) : 1;
+    },
+    animate(keyframes, timing) {
+      let finish;
+      const animation = { keyframes, timing, progress: 0, cancelled: false,
+        finished: new Promise(resolve => { finish = resolve; }),
+        cancel() { this.cancelled = true; },
+        complete() { this.progress = 1; finish(); }
+      };
+      animations.push(animation);
+      return animation;
+    }
+  };
+}
+const captionSources = ['holdReturnedCaption', 'revealReturnedCaption', 'handoff'].map(name => {
+  const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
+  assert.ok(body, name);
+  return body;
+}).join('\n');
+openingContext.photographs.forEach(photo => { photo.caption = captionElement(); });
+openingContext.returnedCaption = null;
+openingContext.captionFades = new Map();
+openingContext.restoreSource = () => {};
+openingContext.getComputedStyle = element => ({ opacity: String(element.opacity ? element.opacity() : 0), filter: 'none' });
+// Retain this old entry point as a sentinel: invoking it now would reproduce the pop.
+openingContext.cancelReturnedCaption = () => { throw new Error('Opening a photo must not cancel another caption fade.'); };
+vm.runInContext(captionSources, openingContext);
+openingContext.holdReturnedCaption(0);
+const firstCaption = openingContext.photographs[0].caption;
+assert.equal(firstCaption.opacity(), 0);
+openingContext.closing = true;
+const replacement = openingContext.openPhoto(1, { keyboard: false });
+pending.get(1)({});
+await replacement;
+const firstFade = firstCaption.animations.at(-1);
+assert.equal(firstFade.cancelled, false);
+assert.equal(firstFade.timing.duration, 640);
+assert.equal(firstCaption.opacity(), 0, 'Handoff begins at zero instead of exposing the resting caption.');
+firstFade.progress = .25;
+assert.equal(firstCaption.opacity(), .25);
+openingContext.holdReturnedCaption(1);
+assert.equal(firstFade.cancelled, false, 'Holding the next title leaves the previous fade running.');
+openingContext.handoff();
+const secondCaption = openingContext.photographs[1].caption;
+const secondFade = secondCaption.animations.at(-1);
+openingContext.handoff();
+assert.equal(secondCaption.animations.at(-1), secondFade, 'The queued close event cannot restart the fade.');
+
+openingContext.holdReturnedCaption(0);
+assert.equal(firstCaption.opacity(), 0);
+assert.equal(openingContext.returnedCaption.opacity, '1', 'Reopening mid-fade retains the full resting opacity.');
+firstFade.complete();
+await Promise.resolve();
+assert.equal(firstCaption.opacity(), 0, 'Stale completion cannot reveal a newly held caption.');
+openingContext.handoff();
+const repeatedFade = firstCaption.animations.at(-1);
+repeatedFade.progress = .4;
+secondFade.complete();
+await Promise.resolve();
+assert.equal(firstCaption.opacity(), .4, 'Another title finishing cannot interrupt this fade.');
+repeatedFade.complete();
+await Promise.resolve();
+assert.equal(firstCaption.opacity(), 1);
+assert.equal(secondCaption.opacity(), 1);
+assert.equal(openingContext.captionFades.size, 0, 'Completed fades release their animation records.');
+openingContext.reducedMotion.matches = true;
+openingContext.holdReturnedCaption(0);
+openingContext.handoff();
+assert.equal(firstCaption.animations.at(-1).timing.duration, 0);
+
 // The selected gallery caption stays hidden while dragging and throughout the
 // return spring, including its nearly-finished frames. Only the handoff reveals it.
 const selectSource = source.match(/  function select\(index\) \{[\s\S]*?\n  \}/)?.[0];
@@ -137,4 +217,22 @@ captionContext.zoom.value = captionContext.y.value = captionContext.shade.value 
 captionContext.step(32);
 assert.equal(captionContext.closed, true);
 assert.equal(captionContext.hiddenCaption, null);
-console.log('Detail checks passed: interruption, last-tap-wins decoding, and captions held until handoff.');
+
+// The lightbox's own title also passes through intermediate opacity values.
+const frequencySource = source.match(/  function frequency\(state\) \{[\s\S]*?\n  \}/)?.[0];
+assert.ok(frequencySource);
+captionContext.advanceSpring = advanceSpring;
+captionContext.closing = false;
+captionContext.zoom.value = 1;
+captionContext.previousTime = 0;
+captionContext.states = [captionContext.caption];
+vm.runInContext(frequencySource, captionContext);
+let previous = 0;
+for (let time = 16; time <= 640; time += 16) {
+  captionContext.step(time);
+  const opacity = captionContext.caption.value;
+  assert.ok(opacity >= previous && opacity - previous < .08, 'The lightbox title fades progressively.');
+  previous = opacity;
+}
+assert.ok(previous > .99);
+console.log('Detail checks passed: interruption, last-tap-wins decoding, hidden captions, independent return fades, and progressive lightbox titles.');

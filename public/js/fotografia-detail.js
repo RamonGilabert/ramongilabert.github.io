@@ -45,6 +45,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   let described = -1, frozenProgress = 1;
   let exposureIndex = -1, exposureRed = 1;
   let returnedCaption = null;
+  const captionFades = new Map();
   let wheelGuard = false, wheelPulling = false, wheelTimer = 0;
   let nativeScroll = false;
   let wheelDragging = false;
@@ -177,29 +178,34 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (focusReturn && focusReturn.isConnected) focusReturn.focus({ preventScroll: true });
   }
 
-  function cancelReturnedCaption() {
-    if (!returnedCaption) return;
-    returnedCaption.animation.cancel();
-    returnedCaption = null;
-  }
-
   function holdReturnedCaption(index) {
-    if (returnedCaption?.element === photographs[index].caption && !returnedCaption.revealing) return;
-    cancelReturnedCaption();
     const element = photographs[index].caption;
-    returnedCaption = { element: element, opacity: getComputedStyle(element).opacity, revealing: false,
+    if (returnedCaption?.element === element) return;
+    revealReturnedCaption();
+    const previous = captionFades.get(element);
+    // Reopening a fading caption must retain its full resting opacity, not
+    // capture its half-finished fade as the destination for the next return.
+    returnedCaption = { element: element, opacity: previous?.opacity ?? getComputedStyle(element).opacity,
       animation: element.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'both' }) };
+    previous?.animation.cancel();
+    captionFades.delete(element);
   }
 
   function revealReturnedCaption() {
-    if (!returnedCaption || returnedCaption.revealing) return;
+    if (!returnedCaption) return;
     const current = returnedCaption;
-    current.revealing = true;
-    current.animation.cancel();
+    returnedCaption = null;
+    const hold = current.animation;
     current.animation = current.element.animate([{ opacity: 0 }, { opacity: current.opacity }],
-      { duration: reducedMotion.matches ? 0 : 640, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both' });
+      { duration: reducedMotion.matches ? 0 : 640, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'both' });
+    // Install the fade before removing the hold; another photograph can open
+    // without cancelling this caption's independent return to the gallery.
+    captionFades.set(current.element, current);
+    hold.cancel();
     current.animation.finished.then(function() {
-      if (returnedCaption === current) cancelReturnedCaption();
+      if (captionFades.get(current.element) !== current) return;
+      captionFades.delete(current.element);
+      current.animation.cancel();
     }).catch(function() {});
   }
 
@@ -222,7 +228,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function select(index) {
     if (index !== selected) {
       restoreSource();
-      cancelReturnedCaption();
+      revealReturnedCaption();
       selected = index;
       const photo = photographs[index];
       status.textContent = (index + 1) + ' of ' + photographs.length + '. ' + photo.image.alt;
@@ -367,7 +373,6 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       releaseOpening();
     }
     beforeOpen();
-    if (!interrupting) cancelReturnedCaption();
     opener = photographs[index].print;
     const keyboard = options.keyboard ?? (!options.reveal && document.activeElement === opener && opener.matches(':focus-visible'));
     focusReturn = keyboard ? opener : gallery;
@@ -382,7 +387,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     opening = false;
     opener.removeAttribute('aria-busy');
     if (!image) { releaseOpening(); if (interrupting) wake(); return; }
-    if (interrupting) { handoff(); cancelReturnedCaption(); }
+    if (interrupting) handoff();
     openingEffect = options.reveal ? 'detail' : settings.effect;
     exposureIndex = index;
     exposureRed = 1;
