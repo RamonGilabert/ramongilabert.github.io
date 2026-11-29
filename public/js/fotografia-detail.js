@@ -590,6 +590,9 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       coverStarted = -1;
       if (pointer.axis === 'y') {
         stopScroll();
+        // The finger owns this frame now, including a half-open photograph.
+        // Letting the opening spring continue can move it against the pull.
+        reset(zoom, zoom.value);
         pointer.offset = y.value; pointer.shade = shade.value;
       }
     }
@@ -635,6 +638,13 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     }
     wake();
   }
+
+  // Cancel native panning as well as handling the pointer. Safari can otherwise
+  // scroll the page behind a modal with no vertical scroll range of its own.
+  // This listener belongs only to the dialog and stops blocking at dismissal.
+  dialog.addEventListener('touchmove', function(event) {
+    if (dialog.open && !closing && event.cancelable) event.preventDefault();
+  }, { passive: false });
 
   stage.addEventListener('pointerdown', function(event) {
     if (event.target.closest('.detail-ui') || !event.isPrimary || event.button !== 0 || !dialog.open || closing) return;

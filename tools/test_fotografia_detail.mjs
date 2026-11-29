@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import { advanceSpring } from '../public/js/fotografia-motion.js';
+import { advanceSpring, dismissalOpacity } from '../public/js/fotografia-motion.js';
 
 const source = await fs.readFile(new URL('../public/js/fotografia-detail.js', import.meta.url), 'utf8');
 const resume = source.match(/  function resumeClosing\(freshInput = false\) \{[\s\S]*?\n  \}/)?.[0];
@@ -207,6 +207,50 @@ for (let time = 16; time <= 640; time += 16) {
 }
 assert.ok(previous > .99);
 
+// Pulling before the opening spring finishes must take over its current frame.
+// Advancing that spring while the finger is held can move the image upward.
+const pullSources = ['reset', 'beginGesture', 'moveGesture', 'endGesture'].map(name => {
+  const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
+  assert.ok(body, name);
+  return body;
+}).join('\n');
+const pull = {
+  photographs: [{ ratio: .75 }], position: spring(0), zoom: spring(.35, 5),
+  y: spring(0), shade: spring(1), press: spring(1), fade: spring(1),
+  ink: spring(0), caption: spring(0), pointer: null,
+  closing: false, returning: false, nativeScroll: false, wheelDragging: false,
+  height: 844, stride: 414, frame: 0, previousTime: 0,
+  openingEffect: 'page', exposureIndex: 0, described: 0, coverStarted: -1, revealStarted: -1,
+  reducedMotion: { matches: false }, advanceSpring, dismissalOpacity,
+  clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
+  stage: { hasPointerCapture: () => false },
+  stopScroll() {}, wake() {}, render() {}, requestAnimationFrame() { return 1; },
+  scrollToPhoto(index) { pull.position.target = index; }
+};
+pull.states = [pull.zoom, pull.y, pull.shade, pull.press];
+vm.createContext(pull);
+vm.runInContext(pullSources + '\n' + frequencySource + '\n' + tickSource, pull);
+pull.beginGesture(100, 200, 0, 1, 'touch', 0);
+pull.moveGesture(100, 210, 16);
+for (let time = 32; time <= 160; time += 16) pull.tick(time);
+assert.equal(pull.zoom.value, .35, 'The opening frame stays under the held finger.');
+assert.equal(pull.zoom.velocity, 0, 'The old opening velocity no longer moves against the pull.');
+assert.equal(pull.y.value, 10, 'Holding still does not move the dragged image.');
+pull.moveGesture(100, 215, 176);
+pull.tick(192);
+assert.equal(pull.y.value, 15, 'Another downward movement goes downward by the same distance.');
+assert.equal(pull.zoom.value, .35);
+pull.endGesture(208, true);
+assert.equal(pull.zoom.target, 1, 'Cancelling the pull resumes opening from its held frame.');
+pull.tick(224);
+assert.ok(pull.zoom.value > .35 && pull.zoom.value < 1);
+pull.beginGesture(100, 200, 240, 2, 'touch', 0);
+const beforeHorizontal = pull.zoom.value;
+pull.moveGesture(80, 200, 256);
+pull.tick(272);
+assert.equal(pull.pointer.axis, 'x');
+assert.ok(pull.zoom.value > beforeHorizontal, 'Horizontal browsing retains its opening animation.');
+
 // A partially offscreen thumbnail must be reachable without the stage clipping
 // the return. Exercise the real renderer before/after moving its existing node,
 // including horizontal motion and a page that has already been scrolled.
@@ -323,6 +367,32 @@ keyboard.dialog.open = false;
 const pageDown = keyEvent('PageDown');
 keyboard.press(pageDown);
 assert.equal(pageDown.prevented, false, 'The closed gallery scrolls normally.');
+
+// A real touch can pan the page even when its pointer event was cancelled.
+// Consume native panning only inside the active lightbox, never during return.
+const touchSource = source.match(/  dialog.addEventListener\('touchmove', function\(event\) \{[\s\S]*?\n  \}, \{ passive: false \}\);/)?.[0];
+assert.ok(touchSource);
+const touch = { closing: false, dialog: { open: true,
+  addEventListener(type, callback, options) {
+    assert.equal(type, 'touchmove');
+    assert.equal(options.passive, false);
+    touch.move = callback;
+  } } };
+vm.createContext(touch);
+vm.runInContext(touchSource, touch);
+function touchMove(cancelable = true) {
+  const event = { cancelable, prevented: false, preventDefault() { this.prevented = true; } };
+  touch.move(event);
+  return event.prevented;
+}
+assert.equal(touchMove(), true, 'The photo gesture cannot also pan the page.');
+assert.equal(touchMove(false), false, 'Uncancelable events are left alone.');
+touch.closing = true;
+assert.equal(touchMove(), false, 'Fresh scrolling works while the returning photo is still visible.');
+touch.closing = false;
+touch.dialog.open = false;
+assert.equal(touchMove(), false, 'The closed dialog does not capture scrolling.');
+
 // Releasing modality retains the same dialog while making the document live.
 // The queued close event cannot clear the same visual layer or rerun autofocus.
 const lifecycleSources = ['presentDialog', 'releaseDialog'].map(name => {
