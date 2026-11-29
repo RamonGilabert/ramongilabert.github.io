@@ -54,8 +54,9 @@ for (const width of [320, 390, 744, 834, 1024, 1194, 1366]) {
   assert.equal(gallery.introduction.classList['scroll-parallax'], true,
     'The whole mobile intro uses the same native scroll timeline as the photographs.');
   const introStyle = gallery.introduction.style;
-  assert.ok(Math.abs(parseFloat(introStyle['--photo-to']) / parseFloat(introStyle['--scroll-end']) + gallery.photographs[0].speed) < 1e-9,
-    'The intro and first photo retain their spacing while scrolling.');
+  const introSpeed = -parseFloat(introStyle['--photo-to']) / parseFloat(introStyle['--scroll-end']);
+  assert.ok(introSpeed > gallery.photographs[0].speed && introSpeed - gallery.photographs[0].speed < .06,
+    'The intro drifts a little faster than the first photo.');
   const transforms = gallery.photographs.map(photo => photo.element.style.transform);
   gallery.window.scrollY = 350;
   gallery.scrollFrame();
@@ -86,8 +87,8 @@ for (const width of [320, 390, 744, 834, 1024, 1194, 1366]) {
   older.scrollFrame(); older.scrollFrame(); older.scrollFrame();
   assert.equal(older.frames.size, 1, 'A scroll burst shares one animation frame.');
   older.flush();
-  assert.equal(older.introductionDrift, older.photographs[0].drift,
-    'The fallback keeps the intro and first photo moving together too.');
+  assert.ok(Math.abs(older.introductionDrift + 100 * introSpeed) < 1e-8,
+    'The fallback preserves the native intro speed.');
   assert.equal(older.frames.size, 0, 'The fallback has no idle animation loop.');
   assert.notEqual(older.photographs[0].element.style.transform, originalTransforms[0]);
   assert.notEqual(older.photographs[1].element.style.transform, originalTransforms[1]);

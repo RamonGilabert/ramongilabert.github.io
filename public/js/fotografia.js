@@ -213,8 +213,8 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
     const mobile = window.innerWidth <= 700;
     const mode = mobileLayouts[mobileLayout];
     const list = mobile && mode.list;
-    // Keep the whole lockup together, at the first print's gentle upward pace.
-    introductionSpeed = !grid && !list && !reducedMotion.matches && (mobile || touchInput.matches) ? mobileSpeeds[0] : 0;
+    // Keep the whole lockup together, drifting a little faster than the first print.
+    introductionSpeed = !grid && !list && !reducedMotion.matches && (mobile || touchInput.matches) ? .10 : 0;
     introductionEnd = (introduction.offsetTop + introduction.offsetHeight + 200) / (1 + introductionSpeed);
     introduction.style.setProperty('--photo-to', -introductionEnd * introductionSpeed + 'px');
     introduction.style.setProperty('--scroll-end', introductionEnd + 'px');
