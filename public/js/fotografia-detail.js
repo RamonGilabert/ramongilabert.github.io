@@ -64,7 +64,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     const geometry = state === zoom || state === y || state === pullX;
     if (closing && (state === shade || returning && geometry)) return 16;
     // Keep the photo and its cover at one relaxed pace on touch screens.
-    if (touchInput.matches && (geometry || state === shade)) return 22;
+    if (touchInput.matches && (geometry || state === shade)) return 20;
     return state === press ? 38 : state === position ? 16 : state === fade ? 20 : state === zoom ? 26 : state === y || state === pullX ? 18 :
       state === ink || state === caption ? (state.target ? 12 : 30) : 22;
   }
@@ -430,8 +430,11 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       if (state === shade && coverStarted >= 0) continue;
       if (reducedMotion.matches) reset(state, state.target);
       else {
-        const rebound = touchInput.matches && (state === zoom || closing && returning && (state === y || state === pullX));
-        moving = advanceSpring(state, seconds, frequency(state), rebound ? (closing ? .88 : .84) : 1) || moving;
+        // On opening, the cover and photo must arrive together. A critically
+        // damped cover behind the rebounding photo looked like a slow fade.
+        const rebound = touchInput.matches && (state === zoom || !closing && state === shade ||
+          closing && returning && (state === y || state === pullX));
+        moving = advanceSpring(state, seconds, frequency(state), rebound ? (closing ? .88 : .81) : 1) || moving;
       }
     }
     if (y.value < 0 && !(closing && returning)) { y.value = 0; y.velocity = 0; }

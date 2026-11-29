@@ -579,7 +579,7 @@ for (const fps of [30, 60, 120]) {
     assert.ok(opening.value >= 0 && opening.value <= 1 && returning.value >= 0 && returning.value <= 1,
       'The softer mobile springs remain bounded at every refresh rate.');
     if (frame === Math.round(fps * .2)) {
-      assert.ok(opening.value > .9 && opening.value < .98, 'Opening leaves room for a softer landing without feeling delayed.');
+      assert.ok(opening.value > .88 && opening.value < .96, 'Opening leaves room for a softer landing without feeling delayed.');
       assert.ok(returning.value > .14 && returning.value < .19, 'Dismissal keeps a gentler pace than opening.');
     }
   }

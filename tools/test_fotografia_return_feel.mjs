@@ -81,10 +81,12 @@ for (const fps of [30, 60, 120]) {
   for (let frame = 1; frame <= fps; frame++) {
     context.tick(frame * 1000 / fps);
     peak = Math.max(peak, context.zoom.value);
+    assert.ok(Math.abs(context.shade.value - clamp(context.zoom.value, 0, 1)) < .002,
+      'The opening backdrop follows the photo instead of trailing it with a slow fade.');
     if (frame === Math.round(fps * .2)) assert.ok(context.zoom.value > .95,
       'Opening reaches the full-size neighborhood promptly, without a sluggish ramp.');
   }
-  assert.ok(peak > 1.003 && peak < 1.015, 'Opening has a small visible rebound.');
+  assert.ok(peak > 1.01 && peak < 1.02, 'Opening has a small visible rebound.');
   assert.equal(context.zoom.value, 1);
   assert.equal(context.zoom.velocity, 0);
 }
