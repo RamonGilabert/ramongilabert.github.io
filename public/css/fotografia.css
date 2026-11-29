@@ -132,7 +132,16 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
 .detail[data-background='black'] { --detail-paper: #000; --detail-ink: rgba(247, 247, 245, .5); }
 .detail.is-closing, .detail.is-closing * { pointer-events: none; }
 .detail > .detail-panel { z-index: 1; }
-.detail-background { position: absolute; inset: 0; background: var(--detail-paper); pointer-events: none; transition: background-color 200ms; }
+.detail-background {
+  position: absolute;
+  /* Cover the document visible behind Safari's bars as they expand/collapse.
+     Only the paper extends; image fitting and controls keep their own bounds. */
+  inset: calc(-1 * max(env(safe-area-inset-top, 0px), 100lvh - 100svh)) 0
+    calc(-1 * max(env(safe-area-inset-bottom, 0px), 100lvh - 100svh));
+  background: var(--detail-paper);
+  pointer-events: none;
+  transition: background-color 200ms;
+}
 .detail-ui { position: absolute; inset: 0 0 auto; height: 100dvh; z-index: 2; pointer-events: none; }
 .detail-close { position: absolute; top: max(32px, calc(env(safe-area-inset-top) + 16px)); right: var(--edge); padding: 0; font-size: 16px; line-height: 1.35; pointer-events: auto; }
 .detail-close::before { content: ''; position: absolute; inset: -12px; }
