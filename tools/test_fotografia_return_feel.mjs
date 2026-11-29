@@ -150,13 +150,16 @@ for (const fps of [30, 60, 120]) {
   assert.doesNotThrow(() => context.positionReturnedCaption(panel, 1, 0, 0, 0));
 }
 
-// Mobile background response starts earlier, while the desktop curve remains
-// the original curve and both paths stay bounded under extreme input.
-assert.equal(dismissalOpacity(40, 844), 1);
-assert.ok(dismissalOpacity(40, 844, true) < 1);
-assert.ok(dismissalOpacity(150, 844, true) < dismissalOpacity(150, 844));
-for (const touch of [false, true]) {
-  assert.equal(dismissalOpacity(-100, 844, touch), 1);
-  assert.equal(dismissalOpacity(2000, 844, touch), 0);
+// Keep the gallery covered during a modest pull on phones and iPads.
+// The same deliberately late curve applies regardless of pointer or hover.
+for (const viewport of [667, 844, 1024, 1194, 1366]) {
+  assert.equal(dismissalOpacity(viewport * .08, viewport), 1);
+  assert.ok(dismissalOpacity(viewport * .15, viewport) > .96,
+    'A small pull must not expose a distracting gallery behind the photo.');
+  assert.equal(dismissalOpacity(-100, viewport), 1);
+  assert.equal(dismissalOpacity(viewport, viewport), 0);
 }
-console.log('Return feel checks passed: real diagonal flicks, continuous rebound, direct finger tracking, following captions, earlier mobile backdrop, and reduced motion.');
+assert.ok(dismissalOpacity(150, 1024) > .96, 'An iPad 150px pull keeps more than96% cover.');
+assert.ok(dismissalOpacity(200, 1024) > .90, 'An iPad 200px pull keeps more than90% cover.');
+assert.ok(dismissalOpacity(150, 1194) > .98, 'Large iPads preserve the quieter reveal.');
+console.log('Return feel checks passed: real diagonal flicks, continuous rebound, direct finger tracking, following captions, delayed phone/iPad gallery reveal, and reduced motion.');

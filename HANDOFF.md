@@ -142,8 +142,10 @@ Local review verification: the original SVG and corrected WebGL reveal were comp
 
 ## Latest interaction direction — November 29, 2026
 
-Ramon explicitly requests that titles follow the returning photo again. The gallery caption translates with its rendered bottom-left edge without scaling the text; lightbox metadata follows a held pull and cancelled pull recovery. Mobile movement keeps direct one-to-one finger tracking, responds earlier in scale and backdrop, and lands position and scale with one matching, lightly underdamped pace. Preserve the existing carousel destination preparation and immediate retap handling.
+Ramon explicitly requests that titles follow the returning photo again. The gallery caption translates with its rendered bottom-left edge without scaling the text; lightbox metadata follows a held pull and cancelled pull recovery. Mobile movement keeps direct one-to-one finger tracking, responds earlier in scale while retaining the original delayed backdrop reveal, and lands position and scale with one matching, lightly underdamped pace. Preserve the existing carousel destination preparation and immediate retap handling.
 
 Ramon explicitly authorized automatic publication of all future changes to this site to GitHub and production: “Publish automatically all the timr.” Run relevant checks and publish completed edits without asking again, while respecting any tool-enforced approval requirements.
 
 The controller regression includes real diagonal releases at 30/60/120 Hz. Physical iPhone feel still requires the user's on-device review; do not equate these checks with a physical-device test.
+
+The later opening adjustment synchronizes photo and backdrop at20/s with .81 damping. Preserve the separate dismissal curve: full cover through8% of viewport pull, then the original .62 span. The earlier coarse-pointer reveal was rejected on iPad; do not reintroduce it when tuning image weight.

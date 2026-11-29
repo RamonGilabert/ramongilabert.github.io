@@ -1,4 +1,4 @@
-import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, createWheelDirection, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from './fotografia-motion.js?v=82';
+import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, createWheelDirection, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from './fotografia-motion.js?v=84';
 import { createExposure } from './photographic.js?v=47';
 import { settings, pressFeedback } from './site.js?v=70';
 import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=2';
@@ -688,7 +688,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       y.value = Math.max(0, pointer.offset + dy);
       y.velocity = velocity.y;
       const previousShade = shade.value;
-      shade.value = pointer.shade * dismissalOpacity(y.value - pointer.offset, height, touchInput.matches);
+      shade.value = pointer.shade * dismissalOpacity(y.value - pointer.offset, height);
       shade.velocity = (shade.value - previousShade) / seconds;
     }
     pointer.lastX = x; pointer.lastY = pointY; pointer.time = time;

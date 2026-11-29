@@ -163,10 +163,8 @@ export function parallaxGap(first, second, gap) {
 }
 
 // Keep the gallery covered during a small pull, then reveal it progressively.
-export function dismissalOpacity(distance, viewport, responsive = false) {
-  const start = responsive ? .015 : .08;
-  const span = responsive ? .45 : .62;
-  const progress = Math.max(0, Math.min(1, (distance / viewport - start) / span));
+export function dismissalOpacity(distance, viewport) {
+  const progress = Math.max(0, Math.min(1, (distance / viewport - .08) / .62));
   return 1 - progress * progress * (3 - 2 * progress);
 }
 
