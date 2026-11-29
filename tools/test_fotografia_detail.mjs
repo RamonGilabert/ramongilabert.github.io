@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import { advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull } from '../public/js/fotografia-motion.js';
+import { advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull, swipeTarget } from '../public/js/fotografia-motion.js';
 import { measureLightbox } from '../public/js/lightbox-layout.js';
 import { connectPressFeedback } from '../public/js/press.js';
 
@@ -307,7 +307,7 @@ const pull = {
   closing: false, returning: false, nativeScroll: false, wheelDragging: false,
   height: 844, stride: 414, frame: 0, previousTime: 0,
   openingEffect: 'page', exposureIndex: 0, described: 0, coverStarted: -1, revealStarted: -1,
-  reducedMotion: { matches: false }, advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull,
+  reducedMotion: { matches: false }, advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull, swipeTarget,
   clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
   stage: { hasPointerCapture: () => false },
   stopScroll() {}, wake() {}, render() {}, requestAnimationFrame() { return 1; },
@@ -361,6 +361,56 @@ for (const height of [667, 844, 1194]) {
   assert.equal(pullDismisses(height, [[50, 40]], 250), false, 'Pausing removes old flick velocity.');
   assert.equal(pullDismisses(height, [[160, 160], [220, 100]], 230), false, 'An upward reversal cancels the dismissal.');
   assert.equal(pullDismisses(height, [[50, 180]], 60, true), false, 'Pointer cancellation never dismisses.');
+}
+
+// A fast sideways stroke can begin with a few pixels of vertical thumb roll.
+// Exercise the actual move/release handlers, including a last point delivered
+// only on pointerup, rather than testing a vertical flick in isolation.
+{
+  const originalPhotos = pull.photographs;
+  pull.photographs = Array.from({ length: 5 }, () => ({ ratio: .75 }));
+  function stroke(samples, released) {
+    pull.closing = pull.returning = pull.dismissed = false;
+    pull.reset(pull.position, 2); pull.reset(pull.zoom, 1);
+    pull.reset(pull.pullX, 0); pull.reset(pull.y, 0); pull.reset(pull.shade, 1);
+    pull.beginGesture(100, 200, 0, 1, 'touch', 2);
+    for (const [time, dx, dy] of samples) pull.moveGesture(100 + dx, 200 + dy, time);
+    const [time, dx, dy] = released;
+    pull.endGesture(time, false, 100 + dx, 200 + dy);
+    return { dismissed: pull.dismissed, target: pull.position.target };
+  }
+  for (const height of [667, 844, 1194]) {
+    pull.height = height;
+    assert.deepEqual(stroke([[8, 2, 9], [16, -24, 12], [32, -85, 24]], [36, -90, 26]),
+      { dismissed: false, target: 3 }, 'Vertical onset noise must not turn a fast left swipe into dismissal.');
+    assert.deepEqual(stroke([[8, 3, 10], [24, 55, 20]], [28, 65, 23]),
+      { dismissed: false, target: 1 }, 'Rightward browsing has the same tolerance.');
+    assert.deepEqual(stroke([[8, 2, -9], [16, -24, -12]], [36, -90, 26]),
+      { dismissed: false, target: 3 }, 'Upward onset noise and a downward release tail still browse sideways.');
+    assert.deepEqual(stroke([[8, 2, 10]], [28, 75, 22]),
+      { dismissed: false, target: 1 }, 'The final pointerup coordinate can establish horizontal intent.');
+    assert.equal(stroke([[12, -22, 3], [28, -60, 95]], [32, -65, 110]).dismissed, false,
+      'Once a horizontal swipe is established, its vertical tail cannot dismiss.');
+    assert.equal(stroke([[12, 2, 10], [26, 18, 38], [48, 75, 100]], [54, 90, 120]).dismissed, true,
+      'A deliberate downward stroke retains its diagonal dismissal.');
+    assert.equal(stroke([[12, 2, 10], [26, -18, 38], [48, -75, 100]], [54, -90, 120]).dismissed, true,
+      'Diagonal dismissal remains available in both directions.');
+    assert.equal(stroke([[12, 2, 10], [26, 18, 38], [48, 120, 90]], [54, 140, 105]).dismissed, true,
+      'An established downward pull stays locked when its arc later becomes more horizontal.');
+  }
+
+  pull.closing = pull.returning = pull.dismissed = false;
+  pull.reset(pull.position, 2); pull.reset(pull.zoom, .5);
+  pull.reset(pull.pullX, 0); pull.reset(pull.y, 0); pull.reset(pull.shade, 1);
+  pull.beginGesture(100, 200, 0, 1, 'touch', 2);
+  pull.moveGesture(102, 210, 8);
+  pull.moveGesture(125, 212, 16);
+  assert.ok(Math.abs((2 - pull.position.value) * pull.stride + pull.pullX.value - 25) < 1e-9,
+    'Horizontal takeover transfers the finger displacement into the carousel without adding a jump.');
+  assert.equal(pull.y.value, 10, 'The small vertical offset remains visible at takeover instead of snapping away.');
+  assert.equal(pull.y.target, 0, 'That offset eases back through the existing spring.');
+  assert.equal(pull.zoom.target, 1, 'Horizontal takeover resumes an interrupted opening.');
+  pull.photographs = originalPhotos;
 }
 
 pullDismisses(844, [[12, 8]], 14);

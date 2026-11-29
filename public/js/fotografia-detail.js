@@ -600,7 +600,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     pointer = { id: id, type: type, x: x, y: pointY, lastX: x, lastY: pointY,
       time: time, position: position.value, offsetX: pullX.value, offset: y.value, shade: shade.value,
       samples: [{ x, y: pointY, time }],
-      start: clamp(Math.round(intended), 0, photographs.length - 1), axis: null };
+      start: clamp(Math.round(intended), 0, photographs.length - 1), axis: null, axisLocked: false };
     position.target = position.value;
     position.velocity = 0;
     pullX.target = y.target = 0;
@@ -613,8 +613,19 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function moveGesture(x, pointY, time) {
     const dx = x - pointer.x, dy = pointY - pointer.y;
     const velocity = sampleVelocity(pointer.samples, x, pointY, time);
+    const previousAxis = pointer.axis;
+    const horizontal = Math.abs(dx), vertical = Math.abs(dy);
     if (!pointer.axis && Math.hypot(dx, dy) > 7) {
-      pointer.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      pointer.axis = horizontal >= vertical ? 'x' : 'y';
+    }
+    // Small vertical thumb movement must not capture a sideways flick. Follow
+    // the pull immediately, but lock it only after a clear vertical movement.
+    if (pointer.axis === 'y' && !pointer.axisLocked) {
+      if (horizontal >= 12 && horizontal >= vertical) pointer.axis = 'x';
+      else if (vertical >= 32 && vertical >= horizontal * 1.25) pointer.axisLocked = true;
+    }
+    if (pointer.axis === 'x') pointer.axisLocked = true;
+    if (pointer.axis && pointer.axis !== previousAxis) {
       coverStarted = -1;
       if (pointer.axis === 'y') {
         stopScroll();
@@ -622,6 +633,12 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
         // Letting the opening spring continue can move it against the pull.
         reset(zoom, zoom.value);
         pointer.offsetX = pullX.value; pointer.offset = y.value; pointer.shade = shade.value;
+      } else if (previousAxis === 'y') {
+        // The carousel now carries the finger's horizontal displacement.
+        // Preserve the visible position and ease the small vertical offset out.
+        reset(pullX, pointer.offsetX); pullX.target = 0;
+        y.target = y.velocity = 0;
+        zoom.target = shade.target = 1;
       }
     }
     const seconds = Math.max(.008, (time - pointer.time) / 1000);
