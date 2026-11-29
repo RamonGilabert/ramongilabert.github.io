@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang='en'>
+  <head>
+    <meta charset='utf-8'>
+    <meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover'>
+    <meta name='robots' content='noindex'>
+    <meta name='theme-color' content='#f7f7f5'>
+    <link rel='icon' href='/images/general/favicon.svg'>
+    <link rel='preload' href='/fonts/Graphik-Regular-Web.woff2' as='font' type='font/woff2' crossorigin>
+    <link rel='stylesheet' href='/css/site.css?v=45'>
+    <link rel='stylesheet' href='/css/fotografia.css?v=45'>
+    <title>Not Found — Ramon Gilabert</title>
+    <style>
+      .not-found-menu {
+        position: absolute;
+        top: max(32px, calc(env(safe-area-inset-top) + 16px));
+        right: var(--edge);
+        font-size: 16px;
+        line-height: 1.35;
+      }
+      .not-found-menu h1 { margin: 0 0 4px; font: inherit; }
+      .not-found-menu a { display: block; width: max-content; padding: 2px 0; transition: color 180ms ease; }
+      .not-found-menu a:is(:hover, :focus-visible) { color: var(--ink); }
+      @media (max-width: 700px) { .not-found-menu { font-size: 14px; } }
+    </style>
+  </head>
+  <body>
+    <main class='detail'>
+      <div class='detail-background' aria-hidden='true'></div>
+      <div class='not-found-menu'>
+        <h1>Not Found</h1>
+        <nav aria-label='Site navigation'>
+          <a href='/'>Ramon Gilabert</a>
+          <a href='/fotografia/'>Fotografia</a>
+        </nav>
+      </div>
+    </main>
+  </body>
+</html>
