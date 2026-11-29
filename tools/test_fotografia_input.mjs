@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { connectPhotoInput } from '../public/js/fotografia-input.js';
 
-function setup() {
+function setup(scrollEnd = true) {
   const room = new EventTarget(), window = new EventTarget();
   window.scrollX = window.scrollY = 0;
+  if (scrollEnd) window.onscrollend = null;
   const opened = [], preloaded = [];
   const prints = Array.from({ length: 3 }, () => ({
     closest() { return this; },
@@ -83,6 +84,42 @@ for (const cancel of ['move', 'release-move', 'pointercancel', 'lostpointercaptu
   test.send('pointermove', 0, { screenX: 122, screenY: 451, clientY: 460 });
   test.send('pointerup', 0, { screenX: 122, screenY: 451, clientY: 460 });
   assert.equal(test.opened.length, 1, 'Viewport movement and a queued old scroll do not cancel a stationary finger.');
+}
+
+// Reproduce two native phases: the browser takes a pan, then another finger
+// lands on a thumbnail during its inertial tail. There need not be any scroll
+// event or pointer movement between that second finger-down and finger-up.
+for (const reportsEnd of [true, false]) {
+  const test = setup(reportsEnd);
+  function nativePan() {
+    const event = new Event('pointercancel');
+    Object.assign(event, { pointerType: 'touch', isPrimary: true });
+    test.window.dispatchEvent(event);
+    test.window.scrollY += 120;
+    test.window.dispatchEvent(new Event('scroll'));
+  }
+  nativePan();
+  const down = test.send('pointerdown');
+  assert.deepEqual(test.preloaded, [], 'A braking touch does not start decoding a photo.');
+  assert.equal(down.cancelBubble, true, 'The document press animation never sees the braking touch.');
+  assert.equal(down.defaultPrevented, false, 'The browser still controls the scroll.');
+  assert.equal(test.prints[0].capture, undefined);
+  test.send('pointerup'); test.send('click');
+  assert.deepEqual(test.opened, [], 'Releasing the brake cannot open a lightbox.');
+  test.send('pointerdown'); test.send('pointerup');
+  assert.deepEqual(test.opened.map(photo => photo.index), [0], 'The very next tap opens immediately.');
+  nativePan();
+  if (reportsEnd) test.window.dispatchEvent(new Event('scrollend'));
+  else await new Promise(resolve => setTimeout(resolve, 140));
+  test.send('pointerdown', 1); test.send('pointerup', 1);
+  assert.deepEqual(test.opened.map(photo => photo.index), [0, 1], 'A naturally settled pan accepts the first tap.');
+}
+{
+  const test = setup();
+  test.window.scrollY = 400;
+  test.window.dispatchEvent(new Event('scroll'));
+  test.send('pointerdown'); test.send('pointerup');
+  assert.equal(test.opened.length, 1, 'Programmatic gallery positioning never consumes a tap.');
 }
 
 // Keyboard, assistive technology, mouse clicks and modified links stay native.
