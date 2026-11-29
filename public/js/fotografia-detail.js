@@ -1,4 +1,4 @@
-import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, createWheelDirection, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from './fotografia-motion.js?v=84';
+import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, createWheelDirection, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from './fotografia-motion.js?v=87';
 import { createExposure } from './photographic.js?v=47';
 import { settings, pressFeedback } from './site.js?v=70';
 import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=2';
@@ -63,9 +63,10 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function frequency(state) {
     const geometry = state === zoom || state === y || state === pullX;
     if (closing && state === shade) return 16;
-    if (closing && returning && geometry) return touchInput.matches ? 15 : 16;
-    // Keep the photo and its cover at one relaxed pace on touch screens.
-    if (touchInput.matches && (geometry || state === shade)) return 20;
+    if (closing && returning && geometry) return touchInput.matches ? 14 : 16;
+    // Clear the grid slightly ahead of the opening photo's relaxed landing.
+    if (touchInput.matches && state === shade) return zoom.target === 1 && zoom.value < 1 ? 22 : 20;
+    if (touchInput.matches && geometry) return 20;
     return state === press ? 38 : state === position ? 16 : state === fade ? 20 : state === zoom ? 26 : state === y || state === pullX ? 18 :
       state === ink || state === caption ? (state.target ? 12 : 30) : 22;
   }
@@ -434,11 +435,10 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       if (state === shade && coverStarted >= 0) continue;
       if (reducedMotion.matches) reset(state, state.target);
       else {
-        // On opening, the cover and photo must arrive together. A critically
-        // damped cover behind the rebounding photo looked like a slow fade.
+        // Share the opening's gentle damping; its cover has a small head start.
         const rebound = touchInput.matches && (state === zoom || !closing && state === shade ||
           closing && returning && (state === y || state === pullX));
-        moving = advanceSpring(state, seconds, frequency(state), rebound ? (closing ? .88 : .81) : 1) || moving;
+        moving = advanceSpring(state, seconds, frequency(state), rebound ? (closing ? .84 : .81) : 1) || moving;
       }
     }
     if (y.value < 0 && !(closing && returning)) { y.value = 0; y.velocity = 0; }
@@ -616,7 +616,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       restoreSource();
       opener = source = photographs[index].print;
       source.style.visibility = 'hidden';
-      retargetReturn(zoom, y, pullX, height);
+      retargetReturn(zoom, y, pullX, touchInput.matches ? Math.max(width, height) : height);
       press.target = fade.target = 1;
       liftReturn(index);
     } else {

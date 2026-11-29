@@ -569,7 +569,8 @@ assert.ok(returnFrequency < pull.frequency(pull.zoom), 'Mobile return has a slig
 pull.closing = pull.returning = false;
 assert.ok(openingFrequency < pull.frequency(pull.zoom), 'Touch opening is softer than the desktop opening.');
 pull.touchInput.matches = true;
-assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.shade), 'The mobile opening cover follows the photo at the same pace.');
+pull.zoom.value = 0; pull.zoom.target = 1;
+assert.ok(pull.frequency(pull.shade) > pull.frequency(pull.zoom), 'The mobile opening cover clears the grid slightly before the photo lands.');
 for (const fps of [30, 60, 120]) {
   const opening = { value: 0, velocity: 0, target: 1 };
   const returning = { value: 1, velocity: 0, target: 0 };
@@ -580,7 +581,7 @@ for (const fps of [30, 60, 120]) {
       'The softer mobile springs remain bounded at every refresh rate.');
     if (frame === Math.round(fps * .2)) {
       assert.ok(opening.value > .88 && opening.value < .96, 'Opening leaves room for a softer landing without feeling delayed.');
-      assert.ok(returning.value > .17 && returning.value < .22, 'Dismissal keeps a gentler pace than opening.');
+      assert.ok(returning.value > .20 && returning.value < .25, 'Dismissal keeps a gentler pace than opening.');
     }
   }
   assert.equal(opening.value, 1);

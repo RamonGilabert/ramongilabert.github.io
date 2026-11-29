@@ -168,13 +168,33 @@ export function dismissalOpacity(distance, viewport) {
   return 1 - progress * progress * (3 - 2 * progress);
 }
 
-// Measure the last 80ms of movement rather than weighting individual frames.
+// Measure up to the last 80ms of the active movement. An observed hold before
+// a new flick is not part of its velocity; a pause after it still slows release.
 // Include the release point, and start a new window on a deliberate reversal.
 export function sampleVelocity(samples, x, y, time) {
   const last = samples[samples.length - 1];
   if (time - last.time > 80) {
     samples.splice(0, samples.length, { x, y, time });
     return { x: 0, y: 0 };
+  }
+  if (Math.hypot(x - last.x, y - last.y) > 2 && samples.length > 1) {
+    // Recognize a finite still cluster, including tiny touch jitter. Its total
+    // span must fit within two pixels for at least 20ms; drift cannot accumulate
+    // into an arbitrarily long "hold" or repeatedly reset a slow drag.
+    let firstQuiet = samples.length - 1;
+    let minX = last.x, maxX = last.x, minY = last.y, maxY = last.y;
+    while (firstQuiet > 0) {
+      const previous = samples[firstQuiet - 1];
+      const left = Math.min(minX, previous.x), right = Math.max(maxX, previous.x);
+      const top = Math.min(minY, previous.y), bottom = Math.max(maxY, previous.y);
+      if (Math.hypot(right - left, bottom - top) > 2) break;
+      minX = left; maxX = right; minY = top; maxY = bottom;
+      firstQuiet--;
+    }
+    if (firstQuiet < samples.length - 1 && last.time - samples[firstQuiet].time >= 20) {
+      // Restart at the last observed quiet point, never an inferred start time.
+      samples.splice(0, samples.length - 1);
+    }
   }
   if (Math.abs(y - last.y) > 2 && (y - last.y) * (last.y - samples[0].y) < 0) samples.splice(0, samples.length - 1);
   if (time === last.time) { last.x = x; last.y = y; }

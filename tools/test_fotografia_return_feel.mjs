@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import { advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull, swipeTarget } from '../public/js/fotografia-motion.js';
+import { advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull, swipeTarget, retargetReturn } from '../public/js/fotografia-motion.js';
 
 const source = await fs.readFile(new URL('../public/js/fotografia-detail.js', import.meta.url), 'utf8');
 function extract(name) {
@@ -51,13 +51,13 @@ for (const fps of [30, 60, 120]) {
         assert.ok(Math.abs(context.pullX.value) < 3, 'Diagonal drift lands with the vertical return.');
       }
       if (frame === Math.round(fps * .4)) {
-        assert.ok(Math.abs(context.y.value) < 2 && Math.abs(context.pullX.value) < 2,
-          'The gentler return is within two pixels of its landing by 400 ms.');
+        assert.ok(Math.abs(context.y.value) < 3 && Math.abs(context.pullX.value) < 2,
+          'The gentler return is within three pixels of its landing by 400 ms.');
       }
       if (context.finished) { finishAt = seconds; break; }
     }
-    assert.ok(lowestY < -.1 && lowestY > -2, 'Vertical motion has a small continuous rebound, without clipping at zero.');
-    assert.ok(lowestZoom < -.001 && lowestZoom > -.006, 'Scale has the same restrained rebound.');
+    assert.ok(lowestY < -.1 && lowestY > -3, 'Vertical motion has a small continuous rebound, without clipping at zero.');
+    assert.ok(lowestZoom < -.001 && lowestZoom > -.01, 'Scale rebound stays below one percent.');
     assert.ok(finishAt > .3 && finishAt < 1.1, 'The visual return finishes without the previous long tail.');
     assert.equal(context.y.value, 0);
     assert.equal(context.pullX.value, 0);
@@ -99,6 +99,84 @@ function pulled(width, height, distance, timeFactor = 1) {
   context.renderedScale = () => Number(context.panels.get(2).print.style.transform.match(/scale\(([^)]+)\)/)[1]);
   return context;
 }
+
+// A short flick after a stationary press must arc in the rendered image, not
+// merely in the raw pull state: zoom also pulls its center toward the thumbnail.
+// Exercise the actual release and dismissal with a thumbnail well above it.
+function flickAfterHold(width, height, distance = 40) {
+  const context = pulled(width, height, 0);
+  for (const [name, value] of Object.entries({ position: 2, zoom: 1, pullX: 0, y: 0, shade: 1 })) {
+    context.reset(context[name], value);
+  }
+  context.photographs.forEach(photo => { photo.print = { style: {} }; });
+  const gallery = {};
+  const rect = { left: width / 2 - 90, right: width / 2 + 90,
+    top: height / 2 - 350 - 67.5, bottom: height / 2 - 350 + 67.5, width: 180, height: 135 };
+  Object.assign(context, { opening: false, selected: 2, source: null,
+    settings: { effect: 'page', red: false }, gallery, focusReturn: gallery,
+    window: { scrollY: 0 }, performance: { now: () => 84 },
+    retargetReturn, shouldDismissPull, swipeTarget,
+    wheelSwipe: { reset() {} }, trackpad: { lock() {} },
+    releaseOpening() {}, releaseDialog() {}, holdReturnedCaption() {}, restoreSource() {},
+    prepareGallery() { return rect; },
+    liftReturn(index) { context.returnPanel = { panel: context.panels.get(index), scroll: 0, lastScroll: 0 }; },
+    scrollToPhoto(index) { context.position.target = index; } });
+  context.stage.hasPointerCapture = () => false;
+  vm.runInContext(['dismiss', 'endGesture'].map(extract).join('\n'), context);
+  context.renderedBounds = () => {
+    const panel = context.panels.get(2);
+    const [, x, y] = panel.element.style.transform.match(/translate3d\(([^p]+)px,([^p]+)px,0\)/).map(Number);
+    const [, dx, dy, scale] = panel.print.style.transform.match(/translate3d\(([^p]+)px,([^p]+)px,0\) scale\(([^)]+)\)/).map(Number);
+    return { x: width / 2 + x + dx, y: panel.centerY + y + dy,
+      bottom: panel.centerY + y + dy + panel.width * .75 * scale / 2, width: panel.width * scale };
+  };
+  context.beginGesture(100, 100, 0, 1, 'touch', 2);
+  context.moveGesture(100, 100, 60);
+  context.moveGesture(112, 100 + distance, 76);
+  context.render(76);
+  const before = context.renderedBounds();
+  context.endGesture(84, false, 112, 100 + distance);
+  context.render(84);
+  const after = context.renderedBounds();
+  assert.equal(context.closing, true, 'The actual quick-flick release commits its return.');
+  for (const key of Object.keys(before)) assert.equal(after[key], before[key],
+    'Retargeting preserves the rendered ' + key + ' at the moment the finger lifts.');
+  context.previousTime = 84;
+  return context;
+}
+for (const fps of [30, 60, 120]) {
+  for (const [width, height] of [[834, 1194], [1194, 834]]) {
+    const context = flickAfterHold(width, height);
+    assert.ok(context.y.velocity > 1600 && context.y.velocity < 1700,
+      'Time spent stationary does not dilute the short flick\'s release velocity.');
+    const released = context.renderedBounds();
+    let centerArc = 0, edgeArc = 0;
+    for (let frame = 1; frame <= fps; frame++) {
+      context.tick(84 + frame * 1000 / fps);
+      const bounds = context.renderedBounds();
+      centerArc = Math.max(centerArc, bounds.y - released.y);
+      edgeArc = Math.max(edgeArc, bounds.bottom - released.bottom);
+      if (frame === 1) assert.ok(bounds.y > released.y + 3,
+        'The rendered photo continues with the flick before turning toward a distant thumbnail.');
+      if (context.finished) break;
+    }
+    assert.ok(centerArc > 3 && centerArc < 20 && edgeArc < centerArc,
+      'The rendered center has a bounded natural arc.');
+    if (fps >= 60) assert.ok(edgeArc > 0,
+      'The visible lower edge also carries through the flick before returning.');
+    assert.equal(context.finished, true, 'The arc still settles without a long tail.');
+    const landed = context.renderedBounds();
+    assert.ok(Math.abs(landed.y - (height / 2 - 350)) < 1e-9);
+    assert.equal(landed.width, 180);
+  }
+}
+{
+  const pair = [flickAfterHold(834, 1194, 200), flickAfterHold(1194, 834, 200)];
+  assert.equal(pair[0].y.velocity, pair[1].y.velocity,
+    'Even a very fast flick keeps the same release velocity when the iPad rotates.');
+  assert.equal(pair[0].pullX.velocity, pair[1].pullX.velocity);
+}
+
 for (const [short, long] of [[834, 1194], [1024, 1366], [390, 844]]) {
   for (const distance of [150, 200, 300]) {
     const portrait = pulled(short, long, distance), landscape = pulled(long, short, distance);
@@ -227,8 +305,11 @@ for (const fps of [30, 60, 120]) {
   for (let frame = 1; frame <= fps; frame++) {
     context.tick(frame * 1000 / fps);
     peak = Math.max(peak, context.zoom.value);
-    assert.ok(Math.abs(context.shade.value - clamp(context.zoom.value, 0, 1)) < .002,
-      'The opening backdrop follows the photo instead of trailing it with a slow fade.');
+    const coverLead = context.shade.value - clamp(context.zoom.value, 0, 1);
+    assert.ok(coverLead >= 0 && coverLead < .065,
+      'The opening backdrop clears the grid slightly ahead of the photo, without an abrupt fade.');
+    if (frame === Math.round(fps * .1)) assert.ok(coverLead > .04,
+      'The opening fade is modestly faster than the photo motion.');
     if (frame === Math.round(fps * .2)) assert.ok(context.zoom.value > .95,
       'Opening reaches the full-size neighborhood promptly, without a sluggish ramp.');
   }

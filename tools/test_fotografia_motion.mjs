@@ -240,6 +240,80 @@ for (const times of [[60], [20, 40, 60], [8, 16, 24, 32, 40, 48, 56, 60], [7, 31
   assert.equal(shouldDismissPull(85, reversed.y, 844), false, 'A reversal is respected immediately.');
 }
 
+// An observed stationary prelude cannot dilute a fresh quick flick. Sparse,
+// dense and irregular samples describe the same hold followed by linear motion.
+for (const times of [[60, 76], [20, 40, 60, 64, 68, 72, 76], [7, 31, 60, 67, 76]]) {
+  const samples = [{ x: 0, y: 0, time: 0 }];
+  let moving;
+  for (const time of times) {
+    const distance = Math.max(0, time - 60) * 2.5;
+    moving = sampleVelocity(samples, distance * .5, distance, time);
+  }
+  assert.equal(moving.y, 2500, 'Velocity starts at the last observed still point.');
+  assert.equal(moving.x, 1250, 'A diagonal flick preserves its measured direction.');
+  const released = sampleVelocity(samples, 20, 40, 84);
+  assert.ok(Math.abs(released.y - 40 / .024) < 1e-9,
+    'The eight milliseconds of stationary release appropriately reduce the measured speed.');
+  assert.equal(released.x / released.y, .5);
+  const paused = sampleVelocity(samples, 20, 40, 124);
+  assert.ok(paused.y < released.y && paused.y > 0, 'A real post-flick pause still slows release.');
+  assert.equal(sampleVelocity(samples, 20, 40, 164).y, 0, 'A held release does not resurrect old momentum.');
+}
+// Small real touch jitter counts as an observed hold, but continuous slow
+// movement cannot be trimmed repeatedly merely because each event is small.
+for (const jitter of [1, 2]) {
+  const samples = [{ x: 0, y: 0, time: 0 }];
+  sampleVelocity(samples, 0, jitter, 60);
+  sampleVelocity(samples, 0, 40, 76);
+  const released = sampleVelocity(samples, 0, 40, 84);
+  assert.ok(Math.abs(released.y - (40 - jitter) / .024) < 1e-9,
+    'Only movement after the final observed quiet point contributes to the fresh flick.');
+}
+{
+  const samples = [{ x: 0, y: 0, time: 0 }];
+  for (let time = 16; time <= 320; time += 16) {
+    const velocity = sampleVelocity(samples, 0, time / 16, time);
+    assert.ok(Math.abs(velocity.y - 62.5) < 1e-9,
+      'A continuous one-pixel-per-event drag retains its measured speed.');
+    if (time >= 96) assert.ok(samples.length >= 5,
+      'A slow drag keeps its full measurement history instead of repeatedly restarting.');
+  }
+}
+
+// Do not invent a quiet prelude from one tiny movement sample or from missing
+// events: the restart requires an observed stationary cluster lasting 20 ms.
+for (const jitter of [0, 1]) {
+  const samples = [{ x: 0, y: 0, time: 0 }];
+  sampleVelocity(samples, 0, jitter, 10);
+  sampleVelocity(samples, 0, 40, 26);
+  assert.ok(Math.abs(sampleVelocity(samples, 0, 40, 34).y - 40 / .034) < 1e-9);
+}
+{
+  const samples = [{ x: 0, y: 0, time: 0 }];
+  assert.ok(Math.abs(sampleVelocity(samples, 0, 40, 76).y - 40 / .076) < 1e-9,
+    'Missing intermediate samples cannot prove a faster unobserved flick.');
+}
+
+// Restarting after a recorded mid-gesture hold discards the old stroke, without
+// losing reversal handling or injecting velocity into stationary events.
+{
+  const samples = [{ x: 0, y: 0, time: 0 }];
+  sampleVelocity(samples, 0, 60, 20);
+  sampleVelocity(samples, 0, 60, 40);
+  sampleVelocity(samples, 0, 60, 60);
+  const restarted = sampleVelocity(samples, 0, 100, 76);
+  assert.equal(restarted.y, 2500);
+  const reversed = sampleVelocity(samples, 0, 80, 92);
+  assert.equal(reversed.y, -1250, 'The next upward reversal takes over immediately.');
+}
+{
+  const samples = [{ x: 0, y: 0, time: 0 }];
+  sampleVelocity(samples, 0, 0, 60);
+  assert.equal(sampleVelocity(samples, 0, 40, 200).y, 0,
+    'An unsampled long gap cannot be treated as an invented quick flick.');
+  assert.equal(sampleVelocity(samples, 0, 40, 220).y, 0);
+}
+
 // Small vertical deltas accumulate before fixing the pull direction.
 const dismiss = createDismissGesture();
 assert.equal(dismiss.idle, 180);
