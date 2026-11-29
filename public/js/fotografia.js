@@ -5,7 +5,7 @@ import { createDetail } from './fotografia-detail.js?v=75';
 import { develop } from './photographic.js?v=47';
 import { settings, developText, arrive } from './site.js?v=70';
 import { connectPhotoLinks } from './fotografia-links.js?v=69';
-import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.js?v=58';
+import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.js?v=76';
 
 (function() {
   'use strict';
