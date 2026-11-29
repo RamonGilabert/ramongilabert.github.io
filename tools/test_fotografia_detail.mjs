@@ -297,17 +297,21 @@ captionContext.step(128);
 assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail-caption'), true,
   'Elapsed time alone cannot reveal a title while the photo is still far from its grid size.');
 captionContext.zoom.value = .4;
-captionContext.step(144);
+captionContext.step(320);
+assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail-caption'), true,
+  'The title stays hidden while the return is still visibly in motion.');
+captionContext.zoom.value = .02;
+captionContext.step(336);
 assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail-caption'), false,
   'The stationary title fades in as the returning photo approaches the grid.');
 captionContext.holdReturnedCaption(1);
 captionContext.closing = false;
-captionContext.step(160);
+captionContext.step(352);
 assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail-caption'), true,
   'Reopening cancels the delayed return fade without a stale timer revealing the title.');
 captionContext.closing = true;
 captionContext.zoom.value = captionContext.y.value = captionContext.shade.value = 0;
-captionContext.step(176);
+captionContext.step(368);
 assert.equal(captionContext.closed, true);
 assert.equal(captionContext.finished, true, 'Cleanup finishes in the return frame, before another input task.');
 assert.equal(captionContext.returnedCaption, null);

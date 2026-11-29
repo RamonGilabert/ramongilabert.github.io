@@ -1,4 +1,4 @@
-import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, createWheelDirection, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from './fotografia-motion.js?v=73';
+import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, createWheelDirection, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from './fotografia-motion.js?v=81';
 import { createExposure } from './photographic.js?v=47';
 import { settings, pressFeedback } from './site.js?v=70';
 import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=2';
@@ -415,13 +415,13 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       if (pointer && pointer.axis === 'y' && (state === pullX || state === y || state === shade)) continue;
       if (state === shade && coverStarted >= 0) continue;
       if (reducedMotion.matches) reset(state, state.target);
-      else moving = advanceSpring(state, seconds, frequency(state)) || moving;
+      else moving = advanceSpring(state, seconds, frequency(state), touchInput.matches && state === zoom ? .78 : 1) || moving;
     }
     if (y.value < 0) { y.value = 0; y.velocity = 0; }
     if (shade.value < 0 || shade.value > 1) { shade.value = clamp(shade.value, 0, 1); shade.velocity = 0; }
-    // Let the return approach the grid before its stationary title fades in.
+    // Let the return nearly settle at the grid before its stationary title fades in.
     // Keep this in the spring loop so a fresh opening cancels it immediately.
-    if (closing && now - closingStarted >= 120 && (!returning || zoom.value < .6)) revealReturnedCaption();
+    if (closing && now - closingStarted >= 300 && (!returning || Math.abs(zoom.value) < .035 && Math.abs(zoom.velocity) < .7)) revealReturnedCaption();
     render(now);
     if (closing && shade.value < .003 && (returning ? zoom.value === 0 && y.value === 0 && pullX.value === 0 && Math.abs(position.value - position.target) < .001 : fade.value < .002)) {
       dialog.close();

@@ -362,3 +362,24 @@ assert.equal(developmentAt(1).opacity, 1);
 assert.equal(developmentAt(1).tint, 0);
 assert.equal(developmentAt(1).saturation, 1);
 console.log('Motion checks passed: springs, pointer targets, recorded wheel swipes, vertical dismissal, interruption, quiet boundaries, development, and spacing.');
+
+// The mobile photo gets one small rebound at all refresh rates; existing
+// callers retain critically damped motion. Retargeting keeps live velocity.
+for (const fps of [30, 60, 120]) {
+  for (const target of [0, 1]) {
+    const photo = { value: 1 - target, target, velocity: 0 };
+    let overshoot = 0;
+    for (let frame = 0; frame < fps * 2; frame++) {
+      advanceSpring(photo, 1 / fps, target ? 18 : 13, .78);
+      overshoot = Math.max(overshoot, target ? photo.value - 1 : -photo.value);
+    }
+    assert.ok(overshoot > .015 && overshoot < .025, 'A restrained 2% rebound, without extra oscillation.');
+    assert.equal(photo.value, target);
+    assert.equal(photo.velocity, 0);
+  }
+  const photo = { value: .5, target: 1, velocity: 2 };
+  photo.target = 0;
+  advanceSpring(photo, .00001, 13, .78);
+  assert.ok(Math.abs(photo.value - .5) < .0001, 'Retargeting never jumps the photo.');
+  assert.ok(photo.velocity > 1.99, 'Retargeting preserves momentum.');
+}

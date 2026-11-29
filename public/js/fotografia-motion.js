@@ -4,14 +4,25 @@ export function settle(t) {
   return (1 - (1 + 8 * t) * Math.exp(-8 * t)) / (1 - 9 * Math.exp(-8));
 }
 
-// Exact critically damped spring step. Keeping velocity makes a new target or
-// a released swipe continue from the motion already on screen.
-export function advanceSpring(state, seconds, frequency = 18) {
+// Exact spring step, critically damped by default. Optional lower damping
+// gives photo scale a small rebound while preserving interruption velocity.
+export function advanceSpring(state, seconds, frequency = 18, damping = 1) {
   const distance = state.value - state.target;
-  const velocity = state.velocity + frequency * distance;
-  const decay = Math.exp(-frequency * seconds);
-  state.value = state.target + (distance + velocity * seconds) * decay;
-  state.velocity = (state.velocity - frequency * velocity * seconds) * decay;
+  if (damping < 1) {
+    const decayRate = damping * frequency;
+    const angular = frequency * Math.sqrt(1 - damping * damping);
+    const decay = Math.exp(-decayRate * seconds);
+    const sine = Math.sin(angular * seconds), cosine = Math.cos(angular * seconds);
+    const coefficient = (state.velocity + decayRate * distance) / angular;
+    state.value = state.target + decay * (distance * cosine + coefficient * sine);
+    state.velocity = decay * (state.velocity * cosine -
+      (decayRate * state.velocity + frequency * frequency * distance) / angular * sine);
+  } else {
+    const velocity = state.velocity + frequency * distance;
+    const decay = Math.exp(-frequency * seconds);
+    state.value = state.target + (distance + velocity * seconds) * decay;
+    state.velocity = (state.velocity - frequency * velocity * seconds) * decay;
+  }
   if (Math.abs(state.value - state.target) < .001 && Math.abs(state.velocity) < .01) {
     state.value = state.target;
     state.velocity = 0;
