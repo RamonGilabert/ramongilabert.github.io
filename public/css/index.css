@@ -4,6 +4,9 @@
 }
 .home-photo, .home-contact { display: block; width: max-content; padding: 0; text-align: inherit; }
 .home-identity h1, .home-identity p { margin: 0; font: inherit; }
+.home-role a { display: inline-block; }
 .is-arriving .home-line { visibility: hidden; }
 .home-page a, .home-contact { transition: opacity 200ms; }
-.home-page a:hover, .home-contact:hover { opacity: .5; }
+@media (hover: hover) {
+  .home-page a:hover, .home-contact:hover { opacity: .5; }
+}

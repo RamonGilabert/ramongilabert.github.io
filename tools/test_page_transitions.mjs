@@ -17,6 +17,7 @@ function element(top, className = 'home-line') {
   const animations = [];
   return {
     classList: classes(className), style: {}, offsetHeight: 20, removed: false,
+    contains(node) { return node === this || node === this.link; },
     getBoundingClientRect: () => ({ top, left: 40, bottom: top + 20, width: 300, height: 20 }),
     getAnimations: () => animations.filter(animation => !animation.cancelled),
     animate(frames, options) {
@@ -81,6 +82,61 @@ function setup(parts = [], reduced = false) {
   assert.ok(photos.every(part => part.animations[0].options.easing === 'cubic-bezier(.4, 0, .2, 1)'));
   assert.deepEqual(test.visits, ['/fotografia/']);
   assert.equal(test.storage.size, 0, 'Navigation does not save retired transition preferences.');
+}
+
+// The clicked label is last, with the other lines ordered toward the click.
+for (const selectedIndex of [1, 2]) {
+  const parts = [element(20), element(40), element(60), element(80)];
+  const selected = parts[selectedIndex];
+  // Cover both the homepage anchor and the 404's nested Ramon Gilabert link.
+  const link = selectedIndex === 2 ? selected : { getBoundingClientRect: selected.getBoundingClientRect };
+  link.href = selectedIndex === 2 ? '/fotografia/' : '/';
+  selected.link = link;
+  const test = setup(parts);
+  const click = event('click', { button: 0 });
+  Object.defineProperty(click, 'target', { value: { closest: () => link } });
+  test.document.dispatchEvent(click);
+  await flush();
+  const delays = parts.map(part => part.animations[0].options.delay);
+  assert.deepEqual(delays, selectedIndex === 2 ? [0, 55, 165, 110] : [55, 165, 110, 0]);
+  assert.ok(parts.every(part => part.animations[0].options.duration === 480));
+  assert.deepEqual(test.visits, [link.href]);
+}
+
+// Gallery photos fade for longer than text. The nested credit must finish last,
+// including a crowded viewport where the normal stagger has reached its cap.
+{
+  const parts = [element(20, 'intro-line'), element(40, 'intro-line'), element(60, 'intro-line')];
+  const selected = element(80, 'intro-line');
+  const link = { href: '/', getBoundingClientRect: selected.getBoundingClientRect };
+  selected.link = link;
+  const photos = Array.from({ length: 6 }, (_, index) => element(100 + index * 100, 'photograph'));
+  const test = setup([...parts, selected, ...photos]);
+  const click = event('click', { button: 0 });
+  Object.defineProperty(click, 'target', { value: { closest: () => link } });
+  test.document.dispatchEvent(click);
+  await flush();
+  const timing = part => part.animations[0].options;
+  const end = part => timing(part).delay + timing(part).duration;
+  assert.equal(timing(photos.at(-1)).delay, 0, 'The farthest photo starts the departure.');
+  assert.ok([...parts, ...photos].every(part => timing(selected).delay > timing(part).delay));
+  assert.equal(end(selected), Math.max(...[...parts, ...photos].map(end)) + 55,
+    'The clicked credit remains last despite the longer photo fades.');
+  assert.ok(photos.every(photo => timing(photo).duration === 650));
+  assert.deepEqual(test.visits, ['/']);
+}
+
+// Reduced motion and modified clicks retain immediate native navigation.
+for (const properties of [{}, { metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { button: 1 }]) {
+  const link = element(20);
+  link.href = '/fotografia/';
+  const test = setup([link], Object.keys(properties).length === 0);
+  const click = event('click', { button: 0, ...properties });
+  Object.defineProperty(click, 'target', { value: { closest: () => link } });
+  test.document.dispatchEvent(click);
+  await flush();
+  assert.equal(link.animations.length, 0);
+  assert.equal(test.root.classList.contains('is-leaving'), false);
 }
 
 // BFCache must prepare the entrance again, after session settings restore.

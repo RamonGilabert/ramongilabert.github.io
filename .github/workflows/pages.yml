@@ -32,6 +32,8 @@ jobs:
           node tools/test_fotografia_detail.mjs
           node tools/test_fotografia_links.mjs
           node tools/test_fotografia_scrolling.mjs
+          node tools/test_page_transitions.mjs
+          node tools/test_press.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

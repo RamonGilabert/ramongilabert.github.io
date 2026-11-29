@@ -1,7 +1,9 @@
 import { develop } from './photographic.js?v=47';
-import { createPageTransitions } from './page-transitions.js?v=45';
+import { createPageTransitions } from './page-transitions.js?v=57';
+import { connectPressFeedback } from './press.js?v=1';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+connectPressFeedback(reducedMotion);
 const home = document.body.classList.contains('home');
 // The approved page entrance and homepage layout do not depend on old previews.
 export const settings = { red: false, effect: 'page' };

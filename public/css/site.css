@@ -41,6 +41,7 @@ button { color: inherit; font: inherit; }
 a, button { -webkit-tap-highlight-color: transparent; }
 button { border: 0; border-radius: 0; background: none; cursor: pointer; }
 button:focus-visible, a:focus-visible { outline: 1px solid currentColor; outline-offset: 6px; }
+a[data-page-link], .home-contact, .detail-close { scale: var(--press-scale, 1); }
 
 /* One text layout for the homepage, gallery introduction, and not-found page. */
 .page-layout { display: flow-root; column-gap: var(--gutter); margin: 0 var(--content-right) 0 var(--edge); }

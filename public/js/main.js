@@ -1,4 +1,4 @@
-import './text-entry.js?v=2';
+import './text-entry.js?v=3';
 import { encryptCorreu } from './contact.js?v=45';
 
 // Retain the original ROT13 contact address and subject, decoded only on click.

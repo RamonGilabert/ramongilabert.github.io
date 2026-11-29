@@ -1,6 +1,6 @@
 import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, closingTintAt, dismissalOpacity, retargetReturn } from './fotografia-motion.js?v=49';
 import { createExposure } from './photographic.js?v=47';
-import { settings } from './site.js?v=47';
+import { settings } from './site.js?v=57';
 import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=1';
 
 // One spring loop owns the photograph and its presentation. Browsers without
@@ -57,7 +57,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function frequency(state) {
-    return state === position ? 16 : state === fade ? 20 : state === zoom || state === y && closing && returning ? 15 :
+    return state === press ? 38 : state === position ? 16 : state === fade ? 20 : state === zoom || state === y && closing && returning ? 15 :
       state === shade && closing ? 8 :
       state === ink || state === caption ? (state.target ? 12 : 30) : 22;
   }
