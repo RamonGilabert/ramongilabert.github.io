@@ -1,4 +1,4 @@
-import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, closingTintAt, dismissalOpacity, retargetReturn } from './fotografia-motion.js?v=67';
+import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from './fotografia-motion.js?v=68';
 import { createExposure } from './photographic.js?v=47';
 import { settings, pressFeedback } from './site.js?v=67';
 import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=2';
@@ -28,11 +28,11 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   const slots = [];
   stage.append(track);
   const spring = value => ({ value: value, target: value, velocity: 0 });
-  const position = spring(0), y = spring(0), zoom = spring(1), shade = spring(1), press = spring(1);
+  const position = spring(0), pullX = spring(0), y = spring(0), zoom = spring(1), shade = spring(1), press = spring(1);
   const fade = spring(1);
   const ink = spring(0);
   const caption = spring(0);
-  const states = [position, y, zoom, shade, press, fade, ink, caption];
+  const states = [position, pullX, y, zoom, shade, press, fade, ink, caption];
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   let background = 'white';
   let openingEffect = settings.effect;
@@ -59,9 +59,8 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function frequency(state) {
-    if (closing && returning && (state === zoom || state === y)) return 12;
-    return state === press ? 38 : state === position ? 16 : state === fade ? 20 : state === zoom ? 22 : state === y ? 18 :
-      state === shade && closing ? 8 :
+    if (closing && (state === shade || returning && (state === zoom || state === y || state === pullX))) return 16;
+    return state === press ? 38 : state === position ? 16 : state === fade ? 20 : state === zoom ? 26 : state === y || state === pullX ? 18 :
       state === ink || state === caption ? (state.target ? 12 : 30) : 22;
   }
 
@@ -168,7 +167,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     returnPanel = { index, panel, scroll: window.scrollY, lastScroll: window.scrollY };
     dialog.style.top = window.scrollY + 'px';
     dialog.append(panel.element);
-    panel.element.style.transform = 'translate3d(' + (index - position.value) * stride + 'px,' + y.value + 'px,0)';
+    panel.element.style.transform = 'translate3d(' + ((index - position.value) * stride + pullX.value) + 'px,' + y.value + 'px,0)';
   }
 
   function restoreReturn() {
@@ -183,7 +182,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       origin.rect.bottom += offset / travel;
     }
     slots[index].append(panel.element);
-    panel.element.style.transform = 'translate3d(0,' + y.value + 'px,0)';
+    panel.element.style.transform = 'translate3d(' + pullX.value + 'px,' + y.value + 'px,0)';
     dialog.style.top = window.scrollY + 'px';
     returnPanel = null;
   }
@@ -347,16 +346,19 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       if (index < first || index > last) { panel.exposure?.remove(); panel.element.remove(); panels.delete(index); decoded.delete(index); }
     }
     if (!closing) select(current);
+    const browsing = pointer?.axis === 'x' || wheelDragging || nativeScroll || Math.abs(position.value - position.target) > .001;
+    const pulling = closing && returning || pointer?.axis === 'y' || pullX.value !== 0 && !browsing;
     const progress = exposureProgress(now);
     const red = settings.red ? exposureRed * (closing ? closingTintAt(frozenProgress, progress, now - closingStarted) : 1) : 0;
     for (let index = first; index <= last; index++) {
       const panel = panelAt(index);
       const travel = index === origin.index ? 1 - zoom.value : 0;
-      const scale = (1 + (origin.rect.width / panel.width - 1) * travel) * press.value * (1 - .14 * clamp(y.value / height, 0, 1));
+      const scale = (1 + (origin.rect.width / panel.width - 1) * travel) * press.value * (1 - .24 * clamp(y.value / height, 0, 1));
       const dx = (origin.rect.left + origin.rect.width * .5 - width * .5) * travel;
       const dy = (origin.rect.top + origin.rect.height * .5 - panel.centerY) * travel;
       const offset = returnPanel?.panel === panel ? (index - position.value) * stride : 0;
-      panel.element.style.transform = 'translate3d(' + offset + 'px,' + y.value + 'px,0)';
+      panel.element.style.visibility = pulling && index !== current ? 'hidden' : '';
+      panel.element.style.transform = 'translate3d(' + (offset + pullX.value) + 'px,' + y.value + 'px,0)';
       if (panel.active !== (index === current)) {
         panel.active = index === current;
         panel.element.setAttribute('aria-hidden', String(!panel.active));
@@ -400,7 +402,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     }
     for (const state of states) {
       if (state === position && (nativeScroll || pointer)) continue;
-      if (pointer && pointer.axis === 'y' && (state === y || state === shade)) continue;
+      if (pointer && pointer.axis === 'y' && (state === pullX || state === y || state === shade)) continue;
       if (state === shade && coverStarted >= 0) continue;
       if (reducedMotion.matches) reset(state, state.target);
       else moving = advanceSpring(state, seconds, frequency(state)) || moving;
@@ -408,7 +410,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (y.value < 0) { y.value = 0; y.velocity = 0; }
     if (shade.value < 0 || shade.value > 1) { shade.value = clamp(shade.value, 0, 1); shade.velocity = 0; }
     render(now);
-    if (closing && shade.value < .003 && (returning ? zoom.value === 0 && y.value === 0 && Math.abs(position.value - position.target) < .001 : fade.value < .002)) {
+    if (closing && shade.value < .003 && (returning ? zoom.value === 0 && y.value === 0 && pullX.value === 0 && Math.abs(position.value - position.target) < .001 : fade.value < .002)) {
       handoff();
       dialog.close();
       return;
@@ -457,7 +459,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     exposureRed = 1;
     const pressed = pressFeedback.take(opener);
     origin = { index: index, rect: opener.getBoundingClientRect() };
-    reset(position, index); reset(y, 0); reset(press, reducedMotion.matches ? 1 : pressed.value);
+    reset(position, index); reset(pullX, 0); reset(y, 0); reset(press, reducedMotion.matches ? 1 : pressed.value);
     press.velocity = reducedMotion.matches ? 0 : pressed.velocity;
     press.target = 1;
     reset(fade, 1); reset(ink, 0); reset(caption, 0);
@@ -490,7 +492,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     fade.target = 1;
     scrollToPhoto(position.target + direction);
     zoom.target = shade.target = press.target = 1;
-    y.target = 0;
+    pullX.target = y.target = 0;
     coverStarted = -1;
     wake();
   }
@@ -511,7 +513,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     select(position.target);
     holdReturnedCaption(position.target);
     zoom.target = shade.target = press.target = fade.target = 1;
-    y.target = 0;
+    pullX.target = y.target = 0;
     wake();
     return true;
   }
@@ -561,11 +563,12 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       restoreSource();
       opener = source = photographs[index].print;
       source.style.visibility = 'hidden';
-      retargetReturn(zoom, y);
+      retargetReturn(zoom, y, pullX, height);
       press.target = fade.target = 1;
       liftReturn(index);
     } else {
       restoreSource();
+      pullX.target = 0;
       y.target = y.value > 0 ? Math.min(height * .6, y.value + Math.max(0, y.velocity) * .18) : 0;
       zoom.target = press.target = 1;
       fade.target = 0;
@@ -581,11 +584,12 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function beginGesture(x, pointY, time, id, type, intended) {
     fade.target = 1;
     pointer = { id: id, type: type, x: x, y: pointY, lastX: x, lastY: pointY,
-      time: time, position: position.value, offset: y.value, shade: shade.value,
+      time: time, position: position.value, offsetX: pullX.value, offset: y.value, shade: shade.value,
+      samples: [{ x, y: pointY, time }],
       start: clamp(Math.round(intended), 0, photographs.length - 1), axis: null };
     position.target = position.value;
     position.velocity = 0;
-    y.target = 0;
+    pullX.target = y.target = 0;
     shade.target = 1;
     zoom.target = 1;
     press.target = .97;
@@ -594,6 +598,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   function moveGesture(x, pointY, time) {
     const dx = x - pointer.x, dy = pointY - pointer.y;
+    const velocity = sampleVelocity(pointer.samples, x, pointY, time);
     if (!pointer.axis && Math.hypot(dx, dy) > 7) {
       pointer.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
       coverStarted = -1;
@@ -602,7 +607,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
         // The finger owns this frame now, including a half-open photograph.
         // Letting the opening spring continue can move it against the pull.
         reset(zoom, zoom.value);
-        pointer.offset = y.value; pointer.shade = shade.value;
+        pointer.offsetX = pullX.value; pointer.offset = y.value; pointer.shade = shade.value;
       }
     }
     const seconds = Math.max(.008, (time - pointer.time) / 1000);
@@ -611,8 +616,10 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       position.value = clamp(proposed, Math.max(0, pointer.position - 1), Math.min(photographs.length - 1, pointer.position + 1));
       position.velocity = position.velocity * .4 - (x - pointer.lastX) / stride / seconds * .6;
     } else if (pointer.axis === 'y') {
+      pullX.value = pointer.offsetX + dx;
+      pullX.velocity = velocity.x;
       y.value = Math.max(0, pointer.offset + dy);
-      y.velocity = y.velocity * .4 + (pointY - pointer.lastY) / seconds * .6;
+      y.velocity = velocity.y;
       const previousShade = shade.value;
       shade.value = pointer.shade * dismissalOpacity(y.value - pointer.offset, height);
       shade.velocity = (shade.value - previousShade) / seconds;
@@ -621,18 +628,17 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     wake();
   }
 
-  function endGesture(time, cancelled = false) {
+  function endGesture(time, cancelled = false, x = pointer?.lastX, pointY = pointer?.lastY) {
     if (!pointer) return;
+    const lastMove = pointer.time;
+    if (!cancelled && (pointer.axis === 'y' || x !== pointer.lastX || pointY !== pointer.lastY)) moveGesture(x, pointY, time);
     const gesture = pointer;
     pointer = null;
     if (stage.hasPointerCapture(gesture.id)) stage.releasePointerCapture(gesture.id);
-    if (time - gesture.time > 100 || cancelled) position.velocity = y.velocity = shade.velocity = 0;
+    if (time - lastMove > 100 || cancelled) position.velocity = pullX.velocity = y.velocity = shade.velocity = 0;
     press.target = zoom.target = shade.target = 1;
     const backgroundTap = !gesture.axis && gesture.background;
-    // Let a short, deliberate flick carry the dismissal. A little travel is
-    // still required so lifting a finger after a tap cannot close the photo.
-    const pulledDown = gesture.axis === 'y' && y.value >= 24 &&
-      y.value + y.velocity * .24 > clamp(height * .14, 90, 140);
+    const pulledDown = gesture.axis === 'y' && shouldDismissPull(y.value, y.velocity, height);
     if (!cancelled && (backgroundTap || pulledDown)) {
       dismiss(!backgroundTap);
     } else {
@@ -642,9 +648,9 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       } else {
         scrollToPhoto(Math.round(position.value));
       }
-      y.target = 0;
+      pullX.target = y.target = 0;
     }
-    for (const state of closing && returning ? [shade] : [y, shade]) {
+    for (const state of closing && returning ? [shade] : [pullX, y, shade]) {
       const limit = frequency(state) * Math.abs(state.target - state.value);
       state.velocity = clamp(state.velocity, -limit, limit);
     }
@@ -677,7 +683,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (pointer && pointer.id === event.pointerId) moveGesture(event.clientX, event.clientY, event.timeStamp);
   });
   stage.addEventListener('pointerup', function(event) {
-    if (pointer && pointer.id === event.pointerId) endGesture(event.timeStamp);
+    if (pointer && pointer.id === event.pointerId) endGesture(event.timeStamp, false, event.clientX, event.clientY);
   });
   stage.addEventListener('pointercancel', function(event) {
     if (pointer && pointer.id === event.pointerId) endGesture(event.timeStamp, true);

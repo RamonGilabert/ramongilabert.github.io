@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { advanceSpring, swipeTarget, parallaxGap, createWheelSwipe, createDismissGesture, developmentAt, closingTintAt, dismissalOpacity, retargetReturn } from '../public/js/fotografia-motion.js';
+import { advanceSpring, swipeTarget, parallaxGap, createWheelSwipe, createDismissGesture, developmentAt, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from '../public/js/fotografia-motion.js';
 
 const spring = (value, target, velocity = 0) => ({ value, target, velocity });
 function simulate(state, frames, seconds = 1) {
@@ -161,33 +161,58 @@ for (const height of [568, 844, 1100]) {
   }
 }
 
-// A released flick follows a shallow arc, bounded even at very high speed.
-for (const pace of [12, 15]) for (const opening of [.3, .75, 1]) for (const velocity of [-.5, 0, 2]) {
+// Release carries the actual finger velocity into both position springs.
+for (const opening of [.3, .75, 1]) for (const velocity of [-.5, 0, 2]) {
   const zoom = { value: opening, target: 1, velocity };
-  const y = { value: 180, target: 240, velocity: 9000 };
-  const start = { zoom: zoom.value, y: y.value };
-  retargetReturn(zoom, y);
+  const y = { value: 180, target: 240, velocity: 1600 };
+  const x = { value: 40, target: 0, velocity: 600 };
+  const start = { zoom: zoom.value, y: y.value, x: x.value };
+  retargetReturn(zoom, y, x, 844);
   assert.equal(zoom.value, start.zoom, 'Retargeting does not reset the visible size.');
   assert.equal(y.value, start.y, 'Retargeting does not reset the visible position.');
-  let greatestArc = 0;
+  assert.equal(x.value, start.x);
+  assert.equal(y.velocity, 1600, 'Release retains the full downward velocity.');
+  assert.equal(x.velocity, 600, 'A diagonal flick retains its direction.');
+  advanceSpring(x, .001, 16);
+  advanceSpring(y, .001, 16);
+  advanceSpring(zoom, .001, 16);
+  assert.ok(x.value > start.x && y.value > start.y, 'The photo continues with the throw before turning toward its thumbnail.');
   for (let i = 0; i < 240; i++) {
-    advanceSpring(zoom, 1 / 120, pace);
-    advanceSpring(y, 1 / 120, pace);
-    if (zoom.value > .001) {
-      const arc = y.value - start.y * zoom.value / start.zoom;
-      assert.ok(arc >= -1e-7 && arc < 28, 'Even a fast flick stays within a gentle 28px arc.');
-      greatestArc = Math.max(greatestArc, arc);
-    }
+    advanceSpring(zoom, 1 / 120, 16);
+    advanceSpring(y, 1 / 120, 16);
+    advanceSpring(x, 1 / 120, 16);
   }
-  assert.ok(greatestArc > 20, 'Flick momentum produces a visible curve.');
   assert.equal(zoom.value, 0);
   assert.equal(y.value, 0);
+  assert.equal(x.value, 0);
 }
 
 {
-  const zoom = { value: 1, velocity: 0 }, y = { value: 180, velocity: 0 };
-  retargetReturn(zoom, y);
+  const zoom = { value: 1, velocity: 0 }, y = { value: 180, velocity: 0 }, x = { value: 20, velocity: 0 };
+  retargetReturn(zoom, y, x, 844);
   assert.equal(y.velocity, 0, 'A held release does not receive an invented flick.');
+  x.velocity = 6000; y.velocity = 8000;
+  retargetReturn(zoom, y, x, 844);
+  assert.ok(Math.abs(Math.hypot(x.velocity, y.velocity) - 844 * 4) < 1e-9);
+  assert.equal(x.velocity / y.velocity, .75, 'Extreme samples are bounded without changing the throw direction.');
+}
+
+// Velocity is consistent across sparse, dense, and irregular browser samples.
+for (const times of [[60], [20, 40, 60], [8, 16, 24, 32, 40, 48, 56, 60], [7, 31, 45, 60]]) {
+  const samples = [{ x: 0, y: 0, time: 0 }];
+  for (const time of times) sampleVelocity(samples, time * .3, time * .6, time);
+  const velocity = sampleVelocity(samples, 18, 36, 68);
+  assert.ok(Math.abs(velocity.y - 36 / .068) < 1e-9);
+  assert.ok(Math.abs(velocity.x - 18 / .068) < 1e-9);
+  for (const height of [667, 844, 1194]) assert.equal(shouldDismissPull(36, velocity.y, height), true);
+  assert.equal(sampleVelocity(samples, 18, 36, 180).y, 0, 'Holding still removes the old throw.');
+}
+{
+  const samples = [{ x: 0, y: 0, time: 0 }];
+  sampleVelocity(samples, 0, 100, 100);
+  const reversed = sampleVelocity(samples, 0, 85, 120);
+  assert.ok(reversed.y < 0);
+  assert.equal(shouldDismissPull(85, reversed.y, 844), false, 'A reversal is respected immediately.');
 }
 
 // Small vertical deltas accumulate before fixing the pull direction.

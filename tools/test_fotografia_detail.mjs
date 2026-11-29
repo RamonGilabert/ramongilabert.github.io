@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import { advanceSpring, dismissalOpacity } from '../public/js/fotografia-motion.js';
+import { advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull } from '../public/js/fotografia-motion.js';
 import { measureLightbox } from '../public/js/lightbox-layout.js';
 
 const source = await fs.readFile(new URL('../public/js/fotografia-detail.js', import.meta.url), 'utf8');
@@ -19,7 +19,7 @@ const context = {
   photographs: [
     { image: { getBoundingClientRect: () => ({ left: 24, right: 340, top: 200, bottom: 500 }) } },
     { image: { getBoundingClientRect: () => ({ left: 100, right: 340, top: 600, bottom: 800 }) } }
-  ], position: spring(0), zoom: spring(.4, -.6), y: spring(80, -120),
+  ], position: spring(0), zoom: spring(.4, -.6), pullX: spring(12, 70), y: spring(80, -120),
   shade: spring(.3), press: spring(.99), fade: spring(1),
   dialog: { open: true },
   panels: new Map([[0, { print: { getBoundingClientRect: () => ({ left: 24, right: 340, top: 200, bottom: 500 }) } }]]),
@@ -41,6 +41,9 @@ assert.equal(context.returning, false);
 assert.equal(context.zoom.value, .4, 'The image continues from its current visible scale.');
 assert.equal(context.zoom.velocity, -.6, 'Interruption retains the existing spring velocity.');
 assert.equal(context.y.value, 80);
+assert.equal(context.pullX.value, 12);
+assert.equal(context.pullX.velocity, 70, 'A diagonal return can be interrupted without losing lateral momentum.');
+assert.equal(context.pullX.target, 0);
 assert.equal(context.zoom.target, 1);
 assert.equal(context.shade.target, 1);
 
@@ -64,7 +67,7 @@ const openingContext = {
   photographs: Array.from({ length: 3 }, (_, i) => ({ print: { ...simpleElement(),
     getBoundingClientRect: () => ({ left: 24 + i, top: 200 + i * 200, width: 250, height: 180 }) },
     image: { getBoundingClientRect: () => ({ left: 24 + i, top: 200 + i * 200, width: 250, height: 180 }) } })),
-  position: spring(0), zoom: spring(.4, -.6), y: spring(80, -120), shade: spring(.35, -.2),
+  position: spring(0), zoom: spring(.4, -.6), pullX: spring(12, 70), y: spring(80, -120), shade: spring(.35, -.2),
   press: spring(1), fade: spring(1), ink: spring(0), caption: spring(0),
   settings: { effect: 'page' }, openingEffect: 'detail', gallery: {}, panels: new Map([[1, {}], [2, {}]]),
   pressFeedback: { take() { return { value: .975, velocity: -.12 }; } },
@@ -178,7 +181,7 @@ const captionContext = {
   panels: new Map([0, 1].map(i => [i, { image: { complete: true, naturalWidth: 300 } }])),
   selected: -1, source: null, status: {}, dialog: { open: true, close() { captionContext.closed = true; } },
   openingEffect: 'page', closing: false, returning: true, exposureIndex: 1, returnedCaption: null,
-  position: spring(1), zoom: spring(.04), y: spring(1), shade: spring(.2), fade: spring(1),
+  position: spring(1), zoom: spring(.04), pullX: spring(0), y: spring(1), shade: spring(.2), fade: spring(1),
   ink: spring(0), caption: spring(0), press: spring(1), described: 1, states: [],
   pointer: null, wheelDragging: false, frame: 0, previousTime: 0, height: 844,
   coverStarted: -1, revealStarted: -1, reducedMotion: { matches: false },
@@ -235,18 +238,18 @@ const pullSources = ['reset', 'beginGesture', 'moveGesture', 'endGesture'].map(n
 }).join('\n');
 const pull = {
   photographs: [{ ratio: .75 }], position: spring(0), zoom: spring(.35, 5),
-  y: spring(0), shade: spring(1), press: spring(1), fade: spring(1),
+  pullX: spring(0), y: spring(0), shade: spring(1), press: spring(1), fade: spring(1),
   ink: spring(0), caption: spring(0), pointer: null,
   closing: false, returning: false, nativeScroll: false, wheelDragging: false,
   height: 844, stride: 414, frame: 0, previousTime: 0,
   openingEffect: 'page', exposureIndex: 0, described: 0, coverStarted: -1, revealStarted: -1,
-  reducedMotion: { matches: false }, advanceSpring, dismissalOpacity,
+  reducedMotion: { matches: false }, advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull,
   clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
   stage: { hasPointerCapture: () => false },
   stopScroll() {}, wake() {}, render() {}, requestAnimationFrame() { return 1; },
   scrollToPhoto(index) { pull.position.target = index; }
 };
-pull.states = [pull.zoom, pull.y, pull.shade, pull.press];
+pull.states = [pull.zoom, pull.pullX, pull.y, pull.shade, pull.press];
 vm.createContext(pull);
 vm.runInContext(pullSources + '\n' + frequencySource + '\n' + tickSource, pull);
 pull.beginGesture(100, 200, 0, 1, 'touch', 0);
@@ -276,7 +279,7 @@ pull.dismiss = () => { pull.dismissed = pull.closing = pull.returning = true; };
 function pullDismisses(height, samples, released, cancelled = false) {
   pull.height = height;
   pull.dismissed = pull.closing = pull.returning = false;
-  pull.reset(pull.position, 0); pull.reset(pull.zoom, 1); pull.reset(pull.y, 0);
+  pull.reset(pull.position, 0); pull.reset(pull.zoom, 1); pull.reset(pull.pullX, 0); pull.reset(pull.y, 0);
   pull.reset(pull.shade, 1);
   pull.beginGesture(100, 200, 0, 1, 'touch', 0);
   for (const [time, distance] of samples) pull.moveGesture(100, 200 + distance, time);
@@ -285,17 +288,33 @@ function pullDismisses(height, samples, released, cancelled = false) {
 }
 for (const height of [667, 844, 1194]) {
   assert.equal(pullDismisses(height, [[50, 40]], 60), true, 'A quick 40px flick dismisses.');
+  assert.equal(pullDismisses(height, [[30, 18]], 36), true, 'A short 18px flick commits on phone and iPad.');
+  assert.equal(pullDismisses(height, [[200, 6], [216, 20]], 220), true, 'Holding before a flick cannot dilute its release speed.');
+  assert.equal(pullDismisses(height, [[80, 10], [160, 20], [240, 30], [320, 40]], 330), false, 'A continuously sampled slow pull stays open.');
   assert.equal(pullDismisses(height, [[400, 40]], 410), false, 'A slow 40px adjustment stays open.');
   assert.equal(pullDismisses(height, [[600, 180]], 610), true, 'A long slow pull still dismisses.');
-  assert.equal(pullDismisses(height, [[8, 12]], 16), false, 'Tap-sized movement cannot dismiss, even at speed.');
+  assert.equal(pullDismisses(height, [[8, 8]], 16), false, 'Tap-sized movement cannot dismiss, even at speed.');
   assert.equal(pullDismisses(height, [[50, 40]], 250), false, 'Pausing removes old flick velocity.');
   assert.equal(pullDismisses(height, [[160, 160], [220, 100]], 230), false, 'An upward reversal cancels the dismissal.');
   assert.equal(pullDismisses(height, [[50, 180]], 60, true), false, 'Pointer cancellation never dismisses.');
 }
+
+pullDismisses(844, [[12, 8]], 14);
+pull.reset(pull.y, 0); pull.reset(pull.pullX, 0);
+pull.closing = pull.returning = pull.dismissed = false;
+pull.beginGesture(100, 200, 0, 1, 'touch', 0);
+pull.moveGesture(105, 208, 12);
+pull.endGesture(28, false, 112, 224);
+assert.equal(pull.dismissed, true, 'The release coordinate completes a flick between browser move events.');
+assert.equal(pull.pullX.value, 12, 'A diagonal pull follows the finger horizontally too.');
+assert.ok(pull.pullX.velocity > 400 && pull.y.velocity > 800);
+pull.closing = pull.returning = false;
 const openingFrequency = pull.frequency(pull.zoom);
 pull.closing = pull.returning = true;
 assert.ok(pull.frequency(pull.zoom) < openingFrequency, 'The return has a looser spring than opening.');
 assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.y), 'Scale and offset share the soft return pace.');
+assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.pullX));
+assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.shade), 'The background returns with the photo, without a slow tail.');
 assert.ok(openingFrequency >= 20, 'Opening responds faster than the previous 15/s spring.');
 
 // A partially offscreen thumbnail must be reachable without the stage clipping
@@ -307,8 +326,8 @@ const returnSources = ['liftReturn', 'restoreReturn', 'render'].map(name => {
   return body;
 }).join('\n');
 const returnContext = {
-  returnPanel: null, nativeScroll: false, closing: true, returning: true,
-  position: spring(2.2, -.4), y: spring(150, -60), zoom: spring(.3, -.2), press: spring(1),
+  returnPanel: null, nativeScroll: false, closing: true, returning: true, pointer: null, wheelDragging: false,
+  position: spring(2.2, -.4), pullX: spring(22, 180), y: spring(150, -60), zoom: spring(.3, -.2), press: spring(1),
   shade: spring(.4), fade: spring(1), ink: spring(0), caption: spring(0),
   width: 390, height: 700, stride: 414, exposureIndex: -1, revealStarted: -1,
   origin: { index: 2, rect: { left: 90, top: 650, width: 250, height: 187.5, bottom: 837.5 } },
@@ -319,7 +338,7 @@ const returnContext = {
   close: { style: {} }, info: { style: {} },
   dialog: { style: { top: '421px' },
     append(element) { element.parent = this; } },
-  exposureProgress: () => 1, positionReturnedCaption() {},
+  exposureProgress: () => 1, positionReturnedCaption() {}, select() {},
   clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
   panelAt(index) { return returnContext.panels.get(index); }
 };
@@ -345,6 +364,18 @@ function returnBounds() {
     bottom: baseY + y + panel.centerY + dy + panel.width * .75 * scale / 2 };
 }
 returnContext.render(0);
+assert.equal(returnContext.panels.get(1).element.style.visibility, 'hidden', 'A diagonal return cannot expose a neighboring photo.');
+assert.equal(returningPanel.element.style.visibility, '');
+returnContext.closing = false;
+returnContext.pointer = { axis: 'x' };
+returnContext.render(0);
+assert.equal(returnContext.panels.get(1).element.style.visibility, '', 'Fresh horizontal browsing restores neighbors immediately.');
+returnContext.pointer = null;
+returnContext.position.target = 3;
+returnContext.render(0);
+assert.equal(returnContext.panels.get(1).element.style.visibility, '', 'Neighbors stay visible after releasing an interrupted horizontal swipe.');
+returnContext.closing = true;
+returnContext.pointer = null;
 const beforeLift = returnBounds();
 assert.ok(beforeLift.bottom > returnContext.height, 'This return crosses the old viewport clipping edge.');
 returnContext.liftReturn(2);

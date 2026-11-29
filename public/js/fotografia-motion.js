@@ -127,13 +127,44 @@ export function dismissalOpacity(distance, viewport) {
   return 1 - progress * progress * (3 - 2 * progress);
 }
 
-// Keep a little of the released flick in the return. The bounded extra velocity
-// gives a shallow arc without a long detour, and can still be interrupted.
-export function retargetReturn(zoom, y) {
-  zoom.target = y.target = 0;
-  const straight = zoom.value > .001 ? y.value * zoom.velocity / zoom.value : 0;
-  const carry = Math.min(900, Math.max(0, y.velocity - straight) * .5);
-  y.velocity = straight + carry;
+// Measure the last 80ms of movement rather than weighting individual frames.
+// Include the release point, and start a new window on a deliberate reversal.
+export function sampleVelocity(samples, x, y, time) {
+  const last = samples[samples.length - 1];
+  if (time - last.time > 80) {
+    samples.splice(0, samples.length, { x, y, time });
+    return { x: 0, y: 0 };
+  }
+  if (Math.abs(y - last.y) > 2 && (y - last.y) * (last.y - samples[0].y) < 0) samples.splice(0, samples.length - 1);
+  if (time === last.time) { last.x = x; last.y = y; }
+  else samples.push({ x, y, time });
+  const cutoff = time - 80;
+  while (samples.length > 2 && samples[1].time <= cutoff) samples.shift();
+  const first = samples[0], next = samples[1] || first;
+  const start = Math.max(first.time, cutoff);
+  const progress = (start - first.time) / (next.time - first.time || 1);
+  const seconds = Math.max(.008, (time - start) / 1000);
+  return { x: (x - first.x - (next.x - first.x) * progress) / seconds,
+    y: (y - first.y - (next.y - first.y) * progress) / seconds };
+}
+
+export function shouldDismissPull(distance, velocity, viewport) {
+  const flick = distance >= 12 && velocity >= 450;
+  const projected = distance + Math.max(0, velocity) * .2;
+  const threshold = Math.max(90, Math.min(140, viewport * .14));
+  return flick || distance >= 24 && velocity > -80 && projected > threshold;
+}
+
+// Retarget the existing motion in both directions. Its release velocity makes
+// the arc; there is no prescribed curve or restart when the finger lifts.
+export function retargetReturn(zoom, y, x, viewport) {
+  zoom.target = y.target = x.target = 0;
+  const speed = Math.hypot(x.velocity, y.velocity);
+  const limit = viewport * 4;
+  if (speed > limit) {
+    x.velocity *= limit / speed;
+    y.velocity *= limit / speed;
+  }
 }
 
 export function transitionPlans(before, after, viewport) {
