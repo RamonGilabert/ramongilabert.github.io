@@ -141,10 +141,11 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function presentDialog() {
+    // Keep Safari's root scroll view unchanged. Input is contained by the
+    // dialog; toggling page overscroll also changes its native bounce state.
     dialog.classList.remove('is-closing');
     if (dialog.open && !dialog.matches(':modal')) dialog.close();
     if (!dialog.open) dialog.showModal();
-    document.documentElement.classList.add('has-detail');
   }
 
   function releaseDialog() {
@@ -155,7 +156,6 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     // show() would run autofocus again and can scroll Safari to the dialog.
     // Only keep the existing pixels visible; do not start another interaction.
     dialog.open = true;
-    document.documentElement.classList.remove('has-detail');
     restoreFocus();
   }
 
@@ -698,7 +698,6 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     settleWheel();
     wheelGuard = false;
     trackpad.reset();
-    if (!dialog.open) document.documentElement.classList.remove('has-detail');
   }
 
   // Keep consuming the same stroke after close; its momentum belongs to the
@@ -791,7 +790,6 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (!wheelGuard) trackpad.reset();
     panels.forEach(function(panel) { panel.exposure?.remove(); panel.element.remove(); });
     panels.clear(); decoded.clear();
-    document.documentElement.classList.remove('has-detail');
     restoreFocus();
     window.dispatchEvent(new CustomEvent('photochange', { detail: { index: null } }));
   });

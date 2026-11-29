@@ -411,7 +411,9 @@ const lifecycle = {
     show() { throw new Error('Dismissal must not run dialog autofocus again.'); },
     showModal() { this.open = this.modal = true; },
     addEventListener(type, callback) { lifecycle.onClose = callback; } },
-  document: { documentElement: simpleElement() },
+  document: { get documentElement() {
+    throw new Error('The lightbox must not change the root scroll view during presentation or dismissal.');
+  } },
   window: { scrollY: 421, scrollTo() { throw new Error('Dismissal must not reset page scroll.'); } },
   restoreFocus() {},
   cancelAnimationFrame() { throw new Error('Releasing modality must not cancel the return animation.'); }
