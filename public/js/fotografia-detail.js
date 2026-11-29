@@ -45,6 +45,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   let described = -1, frozenProgress = 1;
   let exposureIndex = -1, exposureRed = 1;
   let returnedCaption = null;
+  let returnPanel = null;
   let wheelGuard = false, wheelPulling = false, wheelTimer = 0;
   let nativeScroll = false;
   let wheelDragging = false;
@@ -138,6 +139,27 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     source = null;
   }
 
+  function liftReturn(index) {
+    // A thumbnail can extend under Safari's toolbar. Its returning image must
+    // leave both the clipped scroller and the fixed viewport to reach it.
+    const panel = panelAt(index);
+    returnPanel = { index, panel };
+    dialog.style.top = window.scrollY + 'px';
+    dialog.classList.add('is-returning');
+    dialog.append(panel.element);
+    panel.element.style.transform = 'translate3d(' + (index - position.value) * stride + 'px,' + y.value + 'px,0)';
+  }
+
+  function restoreReturn() {
+    if (!returnPanel) return;
+    const { index, panel } = returnPanel;
+    slots[index].append(panel.element);
+    panel.element.style.transform = 'translate3d(0,' + y.value + 'px,0)';
+    dialog.classList.remove('is-returning');
+    dialog.style.top = '';
+    returnPanel = null;
+  }
+
   function releaseOpening() {
     if (!opener) return;
     opener.classList.remove('is-opening');
@@ -208,6 +230,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   // Reveal the actual print in the same frame that removes its modal copy.
   // The dialog's queued close event is too late for this visual handoff.
   function handoff() {
+    restoreReturn();
     releaseOpening();
     restoreSource();
     releaseReturnedCaption();
@@ -289,7 +312,8 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       const scale = (1 + (origin.rect.width / panel.width - 1) * travel) * press.value * (1 - .14 * clamp(y.value / height, 0, 1));
       const dx = (origin.rect.left + origin.rect.width * .5 - width * .5) * travel;
       const dy = (origin.rect.top + origin.rect.height * .5 - panel.centerY) * travel;
-      panel.element.style.transform = 'translate3d(0,' + y.value + 'px,0)';
+      const offset = returnPanel?.panel === panel ? (index - position.value) * stride : 0;
+      panel.element.style.transform = 'translate3d(' + offset + 'px,' + y.value + 'px,0)';
       if (panel.active !== (index === current)) {
         panel.active = index === current;
         panel.element.setAttribute('aria-hidden', String(!panel.active));
@@ -433,6 +457,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     const progress = exposureProgress(now);
     exposureRed *= closingTintAt(frozenProgress, progress, now - closingStarted);
     if (revealStarted >= 0) revealStarted = progress < 1 ? now - progress * 2400 : -1;
+    restoreReturn();
     closing = returning = false;
     coverStarted = -1;
     position.target = clamp(Math.round(position.value), 0, photographs.length - 1);
@@ -491,6 +516,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       source.style.visibility = 'hidden';
       retargetReturn(zoom, y);
       press.target = fade.target = 1;
+      liftReturn(index);
     } else {
       restoreSource();
       y.target = y.value > 0 ? Math.min(height * .6, y.value + Math.max(0, y.velocity) * .18) : 0;

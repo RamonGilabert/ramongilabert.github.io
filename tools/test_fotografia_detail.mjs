@@ -24,7 +24,7 @@ const context = {
   dialog: { open: true },
   panels: new Map([[0, { print: { getBoundingClientRect: () => ({ left: 24, right: 340, top: 200, bottom: 500 }) } }]]),
   clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
-  holdReturnedCaption() {}, select() {}, wake() {}, settleWheel() {}, stopScroll() {},
+  holdReturnedCaption() {}, restoreReturn() {}, select() {}, wake() {}, settleWheel() {}, stopScroll() {},
   trackpad: { reset() {} },
   stage: { addEventListener(type, callback) { context.pointerDown = callback; }, setPointerCapture() {} },
   beginGesture() { context.pointer = { background: null }; },
@@ -72,7 +72,7 @@ const openingContext = {
   document: { activeElement: null, documentElement: simpleElement() },
   stage: { classList: { remove() {} }, focus() {} },
   wheelSwipe: { reset() {} }, trackpad: { reset() {} }, wheelGuard: false, background: 'white',
-  cancelAnimationFrame() {}, clearOpeningTint() {}, releaseOpening() {},
+  cancelAnimationFrame() {}, clearOpeningTint() {}, releaseOpening() {}, restoreReturn() {},
   handoff() { openingContext.handoffs = (openingContext.handoffs || 0) + 1; }, beforeOpen() {}, cancelReturnedCaption() {},
   load(index) { return new Promise(resolve => pending.set(index, resolve)); },
   reset(state, value) { state.value = state.target = value; state.velocity = 0; },
@@ -168,7 +168,7 @@ const captionContext = {
   restoreSource() { if (captionContext.source) captionContext.source.style.visibility = ''; captionContext.source = null; },
   origin: { index: 1, rect: { bottom: 488 } },
   render() { captionContext.positionReturnedCaption({ centerY: 400, width: 342 }, 1, 0); },
-  releaseOpening() {}, restoreFocus() {}, requestAnimationFrame() { return 1; }
+  releaseOpening() {}, restoreReturn() {}, restoreFocus() {}, requestAnimationFrame() { return 1; }
 };
 captionContext.position.target = 1;
 vm.createContext(captionContext);
@@ -204,6 +204,79 @@ for (let time = 16; time <= 640; time += 16) {
   previous = opacity;
 }
 assert.ok(previous > .99);
+
+// A partially offscreen thumbnail must be reachable without the stage clipping
+// the return. Exercise the real renderer before/after moving its existing node,
+// including horizontal motion and a page that has already been scrolled.
+const returnSources = ['liftReturn', 'restoreReturn', 'render'].map(name => {
+  const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
+  assert.ok(body, name);
+  return body;
+}).join('\n');
+const returnClasses = new Set();
+const returnContext = {
+  returnPanel: null, nativeScroll: false, closing: true, returning: true,
+  position: spring(2.2, -.4), y: spring(150, -60), zoom: spring(.3, -.2), press: spring(1),
+  shade: spring(.4), fade: spring(1), ink: spring(0), caption: spring(0),
+  width: 390, height: 700, stride: 414, exposureIndex: -1, revealStarted: -1,
+  origin: { index: 2, rect: { left: 90, top: 650, width: 250, height: 187.5, bottom: 837.5 } },
+  window: { scrollY: 421 }, settings: { red: false },
+  photographs: Array.from({ length: 5 }, () => ({ ratio: .75 })),
+  panels: new Map(), slots: [],
+  stage: { scrollLeft: 0 }, backdrop: { style: {} }, track: { style: {} },
+  close: { style: {} }, info: { style: {} },
+  dialog: { style: {}, classList: { add(name) { returnClasses.add(name); }, remove(name) { returnClasses.delete(name); } },
+    append(element) { element.parent = this; } },
+  exposureProgress: () => 1, positionReturnedCaption() {},
+  clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
+  panelAt(index) { return returnContext.panels.get(index); }
+};
+for (let index = 0; index < 5; index++) {
+  const slot = { index, append(element) { element.parent = this; } };
+  const element = { parent: slot, style: {}, setAttribute() {} };
+  returnContext.slots.push(slot);
+  returnContext.panels.set(index, { element, print: { style: {} }, image: { style: {} }, width: 330, centerY: 350 });
+}
+vm.createContext(returnContext);
+vm.runInContext(returnSources, returnContext);
+const returningPanel = returnContext.panels.get(2);
+const sameImage = returningPanel.image;
+const samePrint = returningPanel.print;
+function returnBounds() {
+  const panel = returningPanel;
+  const parent = panel.element.parent;
+  const baseX = parent === returnContext.dialog ? 0 : parent.index * returnContext.stride - returnContext.stage.scrollLeft;
+  const baseY = parent === returnContext.dialog ? parseFloat(returnContext.dialog.style.top) - returnContext.window.scrollY : 0;
+  const [, x, y] = panel.element.style.transform.match(/translate3d\(([^p]+)px,([^p]+)px,0\)/).map(Number);
+  const [, dx, dy, scale] = panel.print.style.transform.match(/translate3d\(([^p]+)px,([^p]+)px,0\) scale\(([^)]+)\)/).map(Number);
+  return { left: baseX + x + returnContext.width / 2 + dx - panel.width * scale / 2,
+    bottom: baseY + y + panel.centerY + dy + panel.width * .75 * scale / 2 };
+}
+returnContext.render(0);
+const beforeLift = returnBounds();
+assert.ok(beforeLift.bottom > returnContext.height, 'This return crosses the old viewport clipping edge.');
+returnContext.liftReturn(2);
+returnContext.render(16);
+assert.equal(returningPanel.element.parent, returnContext.dialog, 'The returning print leaves the clipped scroller.');
+assert.equal(returnContext.dialog.style.top, '421px', 'The absolute layer stays at the current page position.');
+assert.ok(returnClasses.has('is-returning'));
+assert.ok(Math.abs(returnBounds().left - beforeLift.left) < 1e-9, 'Moving the node preserves its horizontal position.');
+assert.equal(returnBounds().bottom, beforeLift.bottom, 'Moving the node preserves its bottom edge, even outside the viewport.');
+returnContext.position.value = 2.05;
+returnContext.render(32);
+const beforeRestore = returnBounds();
+returnContext.restoreReturn();
+returnContext.render(48);
+assert.ok(Math.abs(returnBounds().left - beforeRestore.left) < 1e-9, 'Interruption resumes the carousel without a horizontal jump.');
+assert.equal(returnBounds().bottom, beforeRestore.bottom);
+assert.equal(returningPanel.image, sameImage, 'No new decode or image swap is introduced during return.');
+assert.equal(returningPanel.print, samePrint);
+assert.equal(returningPanel.element.parent, returnContext.slots[2]);
+assert.equal(returnContext.zoom.velocity, -.2, 'The existing spring velocity survives the layer change.');
+assert.equal(returnContext.dialog.style.top, '');
+assert.equal(returnContext.returnPanel, null);
+assert.equal(returnClasses.has('is-returning'), false);
+returnContext.restoreReturn();
 
 // Preserve the gallery's scroll position without clipping the document. Touch
 // and wheel already belong to the dialog; keyboard scrolling must also stay put.

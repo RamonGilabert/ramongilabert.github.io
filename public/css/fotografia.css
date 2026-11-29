@@ -130,6 +130,9 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
 }
 .detail[data-background='black'] { --detail-paper: #000; --detail-ink: rgba(247, 247, 245, .5); }
 .detail::backdrop { background: transparent; }
+.detail.is-returning { position: absolute; overflow: visible; }
+.detail.is-returning .detail-background { bottom: auto; height: 100lvh; }
+.detail > .detail-panel { z-index: 1; }
 .detail-background { position: absolute; inset: 0; background: var(--detail-paper); pointer-events: none; transition: background-color 200ms; }
 .detail-ui { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .detail-close { position: absolute; top: max(32px, calc(env(safe-area-inset-top) + 16px)); right: var(--edge); padding: 0; font-size: 16px; line-height: 1.35; pointer-events: auto; }
