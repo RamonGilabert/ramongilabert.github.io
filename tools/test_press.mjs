@@ -9,8 +9,8 @@ function setup(reduced = false) {
   Object.assign(globalThis, { document, window, performance: { now: () => now },
     requestAnimationFrame(callback) { frames.set(++id, callback); return id; },
     cancelAnimationFrame(id) { frames.delete(id); } });
-  connectPressFeedback(motion);
-  return { document, window, motion, frames,
+  const feedback = connectPressFeedback(motion);
+  return { document, window, motion, frames, feedback,
     step(ms = 16) {
       now += ms;
       const callbacks = [...frames.values()]; frames.clear();
@@ -37,15 +37,41 @@ for (const photo of [false, true]) {
   const test = setup(), button = element(photo);
   send(test.document, 'pointerdown', button);
   test.step();
-  assert.ok(button.scale < 1 && button.scale > (photo ? .985 : .97), 'Press scales progressively, never snapping down.');
+  assert.ok(button.scale < 1 && button.scale > .97, 'Press scales progressively, never snapping down.');
   test.settle();
-  assert.equal(button.scale, photo ? .985 : .97);
+  assert.equal(button.scale, .97);
   assert.equal(test.frames.size, 0, 'A held press has no idle animation loop.');
   send(test.document, 'pointerup', button);
   test.step();
-  assert.ok(button.scale > (photo ? .985 : .97) && button.scale < 1, 'Release also follows the spring.');
+  assert.ok(button.scale > .97 && button.scale < 1, 'Release also follows the spring.');
   test.settle();
   assert.equal(button.scale, 1);
+  for (let i = 0; i < 3; i++) {
+    send(test.document, 'pointerdown', button);
+    test.step();
+    assert.ok(button.scale < 1, 'A new press starts even after the previous spring fully settled.');
+    send(test.document, 'pointerup', button);
+    test.settle();
+    assert.equal(button.scale, 1);
+  }
+}
+
+// Opening takes the live press state, including motion still heading downward.
+// The thumbnail loop must stop writing it after the lightbox takes ownership.
+{
+  const test = setup(), photo = element(true);
+  send(test.document, 'pointerdown', photo);
+  test.step(32);
+  send(test.document, 'pointerup', photo);
+  const visible = photo.scale;
+  const state = test.feedback.take(photo);
+  assert.equal(state.value, visible);
+  assert.ok(state.velocity < 0, 'The opening receives the actual press velocity.');
+  test.settle();
+  assert.equal(photo.scale, 1);
+  send(test.document, 'pointerdown', photo);
+  test.settle();
+  assert.equal(photo.scale, .97, 'Taking a press does not disable later pointer feedback.');
 }
 
 // Release and repress retarget the moving spring without resetting its position.

@@ -161,19 +161,33 @@ for (const height of [568, 844, 1100]) {
   }
 }
 
-// Returning from a pull follows a straight center path, even during opening.
+// A released flick follows a shallow arc, bounded even at very high speed.
 for (const pace of [12, 15]) for (const opening of [.3, .75, 1]) for (const velocity of [-.5, 0, 2]) {
   const zoom = { value: opening, target: 1, velocity };
-  const y = { value: 180, target: 240, velocity: 1800 };
+  const y = { value: 180, target: 240, velocity: 9000 };
   const start = { zoom: zoom.value, y: y.value };
   retargetReturn(zoom, y);
   assert.equal(zoom.value, start.zoom, 'Retargeting does not reset the visible size.');
   assert.equal(y.value, start.y, 'Retargeting does not reset the visible position.');
-  for (let i = 0; i < 100; i++) {
+  let greatestArc = 0;
+  for (let i = 0; i < 240; i++) {
     advanceSpring(zoom, 1 / 120, pace);
     advanceSpring(y, 1 / 120, pace);
-    if (zoom.value > .001) assert.ok(Math.abs(y.value - start.y * zoom.value / start.zoom) < 1e-7);
+    if (zoom.value > .001) {
+      const arc = y.value - start.y * zoom.value / start.zoom;
+      assert.ok(arc >= -1e-7 && arc < 28, 'Even a fast flick stays within a gentle 28px arc.');
+      greatestArc = Math.max(greatestArc, arc);
+    }
   }
+  assert.ok(greatestArc > 20, 'Flick momentum produces a visible curve.');
+  assert.equal(zoom.value, 0);
+  assert.equal(y.value, 0);
+}
+
+{
+  const zoom = { value: 1, velocity: 0 }, y = { value: 180, velocity: 0 };
+  retargetReturn(zoom, y);
+  assert.equal(y.velocity, 0, 'A held release does not receive an invented flick.');
 }
 
 // Small vertical deltas accumulate before fixing the pull direction.

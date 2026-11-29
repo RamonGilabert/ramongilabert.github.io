@@ -61,11 +61,13 @@ const simpleElement = () => ({ classList: { add() {}, remove() {} }, style: { se
 const openingContext = {
   dialog: { open: true, dataset: {}, showModal() { throw new Error('Already open modal must be reused.'); } },
   closing: true, opening: false, selected: 0, openVersion: 0, frame: 12, reducedMotion: { matches: false },
-  photographs: Array.from({ length: 3 }, (_, i) => ({ print: simpleElement(),
+  photographs: Array.from({ length: 3 }, (_, i) => ({ print: { ...simpleElement(),
+    getBoundingClientRect: () => ({ left: 24 + i, top: 200 + i * 200, width: 250, height: 180 }) },
     image: { getBoundingClientRect: () => ({ left: 24 + i, top: 200 + i * 200, width: 250, height: 180 }) } })),
   position: spring(0), zoom: spring(.4, -.6), y: spring(80, -120), shade: spring(.35, -.2),
   press: spring(1), fade: spring(1), ink: spring(0), caption: spring(0),
   settings: { effect: 'page' }, openingEffect: 'detail', gallery: {}, panels: new Map([[1, {}], [2, {}]]),
+  pressFeedback: { take() { return { value: .975, velocity: -.12 }; } },
   performance: { now: () => 350 },
   getComputedStyle: () => ({ opacity: '0', filter: 'none' }),
   document: { activeElement: null, documentElement: simpleElement() },
@@ -102,6 +104,20 @@ assert.equal(openingContext.closing, false);
 assert.equal(openingContext.opening, false);
 assert.equal(openingContext.openingEffect, 'page');
 assert.equal(openingContext.handoffs, 1, 'Only the winning tap replaces the old print.');
+assert.equal(openingContext.press.value, .975, 'Opening starts at the visible down scale.');
+assert.equal(openingContext.press.velocity, -.12, 'Opening preserves the live press velocity.');
+assert.equal(openingContext.press.target, 1);
+
+// Start again after a fully completed dismissal, with no returning panel left.
+openingContext.dialog.open = false;
+openingContext.selected = -1;
+const freshTap = openingContext.openPhoto(1, { keyboard: false });
+pending.get(1)({});
+await freshTap;
+assert.equal(openingContext.rendered, 1);
+assert.equal(openingContext.press.value, .975, 'Fresh opening carries the same press feedback as an interruption.');
+assert.equal(openingContext.press.velocity, -.12);
+openingContext.dialog.open = true;
 
 // Return starts on the first closing frame, rather than after dialog.close().
 function captionElement() {
@@ -279,7 +295,8 @@ for (const height of [667, 844, 1194]) {
 const openingFrequency = pull.frequency(pull.zoom);
 pull.closing = pull.returning = true;
 assert.ok(pull.frequency(pull.zoom) < openingFrequency, 'The return has a looser spring than opening.');
-assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.y), 'Scale and offset keep the same straight return path.');
+assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.y), 'Scale and offset share the soft return pace.');
+assert.ok(openingFrequency >= 20, 'Opening responds faster than the previous 15/s spring.');
 
 // A partially offscreen thumbnail must be reachable without the stage clipping
 // the return. Exercise the real renderer before/after moving its existing node,
@@ -496,6 +513,37 @@ assert.equal(queuedCloses.length, 0);
 lifecycle.dialog.close();
 lifecycle.presentDialog();
 queuedCloses.shift()();
+
+// A completed dismissal releases panels but keeps a bounded decoded cache.
+// Reopening the same photo or its neighbor must not create another Image.
+const loadSource = source.match(/  function load\(index\) \{[\s\S]*?\n  \}/)?.[0];
+assert.ok(loadSource);
+let decodes = 0;
+Object.assign(lifecycle, {
+  photographs: Array.from({ length: 12 }, (_, index) => ({ image: { src: `photo-${index}` } })),
+  decoded: new Map(), panels: new Map(),
+  Image: class { decode() { decodes++; return Promise.resolve(); } },
+  cancelAnimationFrame() {}, clearOpeningTint() {}, handoff() {},
+  frame: 0, pointer: null, closing: true, selected: 0, described: 0, nativeScroll: false,
+  stage: { classList: { remove() {} } }, trackpad: { reset() {} }, wheelGuard: false,
+  CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } }
+});
+lifecycle.dialog.removeAttribute = name => { delete lifecycle.dialog.attributes[name]; };
+lifecycle.dialog.contains = () => false;
+lifecycle.window.dispatchEvent = () => {};
+vm.runInContext(loadSource, lifecycle);
+for (let i = 0; i < 5; i++) await lifecycle.load(i);
+const firstDecoded = await lifecycle.load(0);
+lifecycle.dialog.close();
+queuedCloses.shift()();
+assert.equal(lifecycle.dialog.open, false);
+assert.equal(await lifecycle.load(0), firstDecoded);
+await lifecycle.load(1);
+assert.equal(decodes, 5, 'Completed dismissal does not force either visible photo to decode again.');
+for (let i = 5; i < 12; i++) {
+  await lifecycle.load(i);
+  assert.equal(lifecycle.decoded.size, 5, 'The warm cache never grows beyond five photos.');
+}
 
 const wheelSource = source.match(/  window.addEventListener\('wheel', function\(event\) \{[\s\S]*?\n  \}, \{ capture: true, passive: false \}\);/)?.[0];
 const wheel = { closing: true, dialog: { open: true }, wheelGuard: false,

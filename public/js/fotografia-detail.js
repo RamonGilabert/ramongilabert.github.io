@@ -1,6 +1,6 @@
-import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, closingTintAt, dismissalOpacity, retargetReturn } from './fotografia-motion.js?v=49';
+import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, closingTintAt, dismissalOpacity, retargetReturn } from './fotografia-motion.js?v=67';
 import { createExposure } from './photographic.js?v=47';
-import { settings } from './site.js?v=57';
+import { settings, pressFeedback } from './site.js?v=67';
 import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=2';
 
 // One spring loop owns the photograph and its presentation. Browsers without
@@ -60,7 +60,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   function frequency(state) {
     if (closing && returning && (state === zoom || state === y)) return 12;
-    return state === press ? 38 : state === position ? 16 : state === fade ? 20 : state === zoom ? 15 : state === y ? 18 :
+    return state === press ? 38 : state === position ? 16 : state === fade ? 20 : state === zoom ? 22 : state === y ? 18 :
       state === shade && closing ? 8 :
       state === ink || state === caption ? (state.target ? 12 : 30) : 22;
   }
@@ -292,12 +292,18 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function load(index) {
-    if (!decoded.has(index)) {
+    let cached = decoded.get(index);
+    if (!cached) {
       const image = new Image();
       image.src = photographs[index].image.src;
-      decoded.set(index, { image: image, promise: image.decode().then(() => image).catch(() => null) });
+      cached = { image: image, promise: image.decode().then(() => image).catch(() => null) };
     }
-    return decoded.get(index).promise;
+    // Keep the five most recently used images warm after a completed close too.
+    // A fresh press should not pay for decoding the same photograph again.
+    decoded.delete(index);
+    decoded.set(index, cached);
+    while (decoded.size > 5) decoded.delete(decoded.keys().next().value);
+    return cached.promise;
   }
 
   function panelAt(index) {
@@ -449,8 +455,12 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     openingEffect = options.reveal ? 'detail' : settings.effect;
     exposureIndex = index;
     exposureRed = 1;
-    origin = { index: index, rect: photographs[index].image.getBoundingClientRect() };
-    reset(position, index); reset(y, 0); reset(press, 1); reset(fade, 1); reset(ink, 0); reset(caption, 0);
+    const pressed = pressFeedback.take(opener);
+    origin = { index: index, rect: opener.getBoundingClientRect() };
+    reset(position, index); reset(y, 0); reset(press, reducedMotion.matches ? 1 : pressed.value);
+    press.velocity = reducedMotion.matches ? 0 : pressed.velocity;
+    press.target = 1;
+    reset(fade, 1); reset(ink, 0); reset(caption, 0);
     reset(zoom, openingEffect !== 'detail' && !reducedMotion.matches ? 0 : 1);
     if (!interrupting || reducedMotion.matches) reset(shade, reducedMotion.matches ? 1 : 0);
     zoom.target = shade.target = 1;
@@ -578,7 +588,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     y.target = 0;
     shade.target = 1;
     zoom.target = 1;
-    press.target = .985;
+    press.target = .97;
     wake();
   }
 
@@ -793,7 +803,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     nativeScroll = false;
     if (!wheelGuard) trackpad.reset();
     panels.forEach(function(panel) { panel.exposure?.remove(); panel.element.remove(); });
-    panels.clear(); decoded.clear();
+    panels.clear();
     if (dialog.contains(document.activeElement)) restoreFocus();
     window.dispatchEvent(new CustomEvent('photochange', { detail: { index: null } }));
   });

@@ -127,11 +127,13 @@ export function dismissalOpacity(distance, viewport) {
   return 1 - progress * progress * (3 - 2 * progress);
 }
 
-// Scale and vertical offset share one settling pace on the way back. Independent
-// velocities made the print bend away from its thumbnail before returning.
+// Keep a little of the released flick in the return. The bounded extra velocity
+// gives a shallow arc without a long detour, and can still be interrupted.
 export function retargetReturn(zoom, y) {
   zoom.target = y.target = 0;
-  y.velocity = zoom.value > .001 ? y.value * zoom.velocity / zoom.value : 0;
+  const straight = zoom.value > .001 ? y.value * zoom.velocity / zoom.value : 0;
+  const carry = Math.min(900, Math.max(0, y.velocity - straight) * .5);
+  y.velocity = straight + carry;
 }
 
 export function transitionPlans(before, after, viewport) {

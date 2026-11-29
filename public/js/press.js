@@ -40,7 +40,7 @@ export function connectPressFeedback(reducedMotion) {
     if (!element) return;
     release();
     pressed = { element, id: event.pointerId, x: event.clientX, y: event.clientY };
-    target(element, element.matches('.print') ? .985 : .97);
+    target(element, .97);
   }, { passive: true });
   document.addEventListener('pointermove', function(event) {
     if (pressed?.id === event.pointerId && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 8) release();
@@ -54,7 +54,7 @@ export function connectPressFeedback(reducedMotion) {
     if (!element || event.key === ' ' && element.tagName === 'A') return;
     release();
     pressed = { element, key: event.key };
-    target(element, element.matches('.print') ? .985 : .97);
+    target(element, .97);
   });
   document.addEventListener('keyup', function(event) { if (pressed?.key === event.key) release(); });
   document.addEventListener('focusout', function(event) { if (pressed?.element === event.target) release(); });
@@ -67,4 +67,14 @@ export function connectPressFeedback(reducedMotion) {
   }
   window.addEventListener('pagehide', reset);
   reducedMotion.addEventListener('change', function() { if (reducedMotion.matches) reset(); });
+
+  return {
+    take(element) {
+      const state = states.get(element) || { value: 1, velocity: 0 };
+      states.delete(element);
+      element.style.removeProperty('--press-scale');
+      if (pressed?.element === element) pressed = null;
+      return { value: state.value, velocity: state.velocity };
+    }
+  };
 }
