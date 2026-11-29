@@ -17,6 +17,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   const gallery = document.querySelector('.photographs');
   const status = dialog.querySelector('.detail-status');
   const announcement = document.querySelector('.announcement');
+  const touchInput = window.matchMedia('(any-pointer: coarse)');
   const panels = new Map();
   const decoded = new Map();
   const trackpad = createDismissGesture();
@@ -149,11 +150,11 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function releaseDialog() {
     // Return the page's native input immediately. The same dialog and decoded
     // image keep animating as a nonmodal, pointer-transparent visual layer.
-    const scroll = window.scrollY;
     dialog.classList.add('is-closing');
     dialog.close();
-    dialog.show();
-    window.scrollTo({ top: scroll, behavior: 'instant' });
+    // show() would run autofocus again and can scroll Safari to the dialog.
+    // Only keep the existing pixels visible; do not start another interaction.
+    dialog.open = true;
     document.documentElement.classList.remove('has-detail');
     restoreFocus();
   }
@@ -767,7 +768,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   close.addEventListener('click', () => dismiss(false));
   dialog.addEventListener('cancel', function(event) { event.preventDefault(); dismiss(false); });
   dialog.addEventListener('close', function() {
-    // close()/show() releases modality synchronously but queues a close event.
+    // Releasing modality queues a close event while the visual layer stays open.
     // A reopened dialog is still animating and must retain its image and springs.
     if (dialog.open) return;
     cancelAnimationFrame(frame); frame = 0;
@@ -810,7 +811,10 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     }
   });
   window.addEventListener('resize', function() {
-    if (!dialog.open || closing && dialog.clientWidth === width) return;
+    // Safari's bars can resize the viewport during the pull itself. Preserve
+    // the measured image frame until a genuine width/orientation change.
+    if (!dialog.open || dialog.clientWidth === width &&
+        (closing || pointer || touchInput.matches || width <= 700)) return;
     measure();
     if (!closing) reset(zoom, 1);
     wake();

@@ -324,7 +324,7 @@ const pageDown = keyEvent('PageDown');
 keyboard.press(pageDown);
 assert.equal(pageDown.prevented, false, 'The closed gallery scrolls normally.');
 // Releasing modality retains the same dialog while making the document live.
-// The asynchronous close event from close()/show() cannot clear that animation.
+// The queued close event cannot clear the same visual layer or rerun autofocus.
 const lifecycleSources = ['presentDialog', 'releaseDialog'].map(name => {
   const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
   assert.ok(body, name);
@@ -338,10 +338,11 @@ const lifecycle = {
     classList: { add(name) { layerClasses.add(name); }, remove(name) { layerClasses.delete(name); } },
     matches() { return this.modal; },
     close() { this.open = this.modal = false; queuedCloses.push(() => lifecycle.onClose()); },
-    show() { this.open = true; }, showModal() { this.open = this.modal = true; },
+    show() { throw new Error('Dismissal must not run dialog autofocus again.'); },
+    showModal() { this.open = this.modal = true; },
     addEventListener(type, callback) { lifecycle.onClose = callback; } },
   document: { documentElement: simpleElement() },
-  window: { scrollY: 421, scrollTo(position) { this.scrollY = position.top; } },
+  window: { scrollY: 421, scrollTo() { throw new Error('Dismissal must not reset page scroll.'); } },
   restoreFocus() {},
   cancelAnimationFrame() { throw new Error('Releasing modality must not cancel the return animation.'); }
 };
@@ -373,13 +374,35 @@ for (const momentum of [undefined, false]) {
 }
 const resizeSource = source.match(/  window.addEventListener\('resize', function\(\) \{[\s\S]*?\n  \}, \{ passive: true \}\);/)?.[0];
 const resizing = { dialog: { open: true, clientWidth: 390 }, closing: true, width: 390,
+  pointer: null, touchInput: { matches: true }, zoom: spring(.7, .3),
   window: { addEventListener(type, callback) { resizing.resize = callback; } },
+  reset(state, value) { state.value = state.target = value; state.velocity = 0; },
   measure() { resizing.measures = (resizing.measures || 0) + 1; }, wake() {} };
 vm.createContext(resizing);
 vm.runInContext(resizeSource, resizing);
 resizing.resize();
 assert.equal(resizing.measures, undefined, 'Safari toolbar movement must not remeasure a running return.');
+resizing.closing = false;
+resizing.pointer = { axis: 'y' };
+resizing.resize();
+assert.equal(resizing.measures, undefined, 'Toolbar movement during a held pull must not move the image frame.');
+assert.equal(resizing.zoom.value, .7, 'Resizing must not jump an interrupted opening to full size.');
+assert.equal(resizing.zoom.velocity, .3, 'A held gesture retains its spring velocity.');
+resizing.pointer = null;
+resizing.resize();
+assert.equal(resizing.measures, undefined, 'Height-only mobile resizes also stay stable between gestures.');
 resizing.dialog.clientWidth = 844;
 resizing.resize();
 assert.equal(resizing.measures, 1, 'An actual orientation change still updates the lightbox.');
+resizing.width = 844;
+resizing.zoom.value = .7;
+resizing.resize();
+assert.equal(resizing.measures, 1, 'Touch tablets retain their frame when only browser chrome changes height.');
+resizing.touchInput.matches = false;
+resizing.resize();
+assert.equal(resizing.measures, 2, 'Desktop window height changes still update the lightbox.');
+assert.equal(resizing.zoom.value, 1);
+resizing.pointer = { axis: 'y' };
+resizing.resize();
+assert.equal(resizing.measures, 2, 'A held pointer also keeps its frame on desktop.');
 console.log('Detail checks passed: immediate native scrolling, same/different photo interruption, queued close safety, last-tap-wins decoding, captions, and unclipped return.');
