@@ -120,6 +120,19 @@ await freshTap;
 assert.equal(openingContext.rendered, 1);
 assert.equal(openingContext.press.value, .975, 'Fresh opening carries the same press feedback as an interruption.');
 assert.equal(openingContext.press.velocity, -.12);
+
+// The gallery remains interactive during a fresh image decode too. Feedback
+// on a later thumbnail must correspond to the photo that actually opens.
+pending.clear();
+openingContext.dialog.open = false;
+const pendingFresh = openingContext.openPhoto(0, { keyboard: false });
+const replacingFresh = openingContext.openPhoto(2, { keyboard: false });
+assert.ok(pending.has(2), 'A later thumbnail tap must not be discarded during a fresh decode.');
+pending.get(2)({});
+await replacingFresh;
+pending.get(0)({});
+await pendingFresh;
+assert.equal(openingContext.rendered, 2, 'The last fresh tap wins even when the first decode finishes later.');
 openingContext.dialog.open = true;
 
 // Return starts on the first closing frame, rather than after dialog.close().
@@ -191,6 +204,7 @@ const captionContext = {
   origin: { index: 1, rect: { bottom: 488 } },
   render() { captionContext.positionReturnedCaption({ centerY: 400, width: 342 }, 1, 0); },
   releaseOpening() {}, restoreReturn() {},
+  finishClose() { captionContext.handoff(); captionContext.finished = true; },
   restoreFocus() { throw new Error('Settling must not refocus a gallery that is already scrolling.'); },
   requestAnimationFrame() { return 1; }
 };
@@ -209,6 +223,7 @@ assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail
 captionContext.zoom.value = captionContext.y.value = captionContext.shade.value = 0;
 captionContext.step(32);
 assert.equal(captionContext.closed, true);
+assert.equal(captionContext.finished, true, 'Cleanup finishes in the return frame, before another input task.');
 assert.equal(captionContext.returnedCaption, null);
 
 // The lightbox's own title also passes through intermediate opacity values.
@@ -497,12 +512,13 @@ assert.equal(touchMove(), false, 'The closed dialog does not capture scrolling.'
 
 // The lightbox never enters Safari's top layer or creates its fixed backdrop.
 // Dismissal keeps the same visual layer open and releases page input immediately.
-const lifecycleSources = ['presentDialog', 'releaseDialog'].map(name => {
+const lifecycleSources = ['presentDialog', 'releaseDialog', 'finishClose'].map(name => {
   const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
   assert.ok(body, name);
   return body;
 }).join('\n');
-const closedSource = source.match(/  dialog.addEventListener\('close', function\(\) \{[\s\S]*?\n  \}\);/)?.[0];
+const closedSource = source.match(/  dialog.addEventListener\('close', finishClose\);/)?.[0];
+assert.ok(closedSource);
 const layerClasses = new Set();
 const queuedCloses = [];
 const lifecycle = {
@@ -555,18 +571,30 @@ Object.assign(lifecycle, {
   decoded: new Map(), panels: new Map(),
   Image: class { decode() { decodes++; return Promise.resolve(); } },
   cancelAnimationFrame() {}, clearOpeningTint() {}, handoff() {},
-  frame: 0, pointer: null, closing: true, selected: 0, described: 0, nativeScroll: false,
+  frame: 0, pointer: null, closing: true, opening: false, selected: 0, described: 0, nativeScroll: false,
   stage: { classList: { remove() {} } }, trackpad: { reset() {} }, wheelGuard: false,
   CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } }
 });
 lifecycle.dialog.removeAttribute = name => { delete lifecycle.dialog.attributes[name]; };
 lifecycle.dialog.contains = () => false;
-lifecycle.window.dispatchEvent = () => {};
+let closeNotifications = 0, handoffs = 0;
+lifecycle.window.dispatchEvent = () => { closeNotifications++; };
+lifecycle.handoff = () => { handoffs++; };
 vm.runInContext(loadSource, lifecycle);
 for (let i = 0; i < 5; i++) await lifecycle.load(i);
 const firstDecoded = await lifecycle.load(0);
 lifecycle.dialog.close();
+lifecycle.finishClose();
+assert.equal(closeNotifications, 1, 'Closing announces completion before the next input task.');
+assert.equal(handoffs, 1);
+// The next photo is still decoding when the old native close event arrives.
+lifecycle.opening = true;
 queuedCloses.shift()();
+assert.equal(closeNotifications, 1, 'A queued close cannot announce a second dismissal during a new decode.');
+assert.equal(handoffs, 1, 'Old cleanup cannot release the newly pressed thumbnail.');
+lifecycle.opening = false;
+lifecycle.onClose();
+assert.equal(closeNotifications, 1, 'Completed cleanup is idempotent even without another open.');
 assert.equal(lifecycle.dialog.open, false);
 assert.equal(await lifecycle.load(0), firstDecoded);
 await lifecycle.load(1);

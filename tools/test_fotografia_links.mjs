@@ -61,7 +61,7 @@ for (const speed of [0, .06, .16, .22, .32]) {
   assert.notEqual(destination.top, stale.top);
 }
 
-function setup(path = '/fotografia/', { withHome = false, state = null, scroll = 240, storage = new Map(), storageBlocked = false } = {}) {
+function setup(path = '/fotografia/', { withHome = false, state = null, scroll = 240, storage = new Map(), storageBlocked = false, deferTraversal = false } = {}) {
   const window = new EventTarget();
   window.scrollX = 0;
   window.scrollY = scroll;
@@ -73,6 +73,7 @@ function setup(path = '/fotografia/', { withHome = false, state = null, scroll =
   const entries = withHome ? [{ path: '/', document: 'home', state: null, scroll: 42, mode: 'auto' }] : [];
   entries.push({ path, document: 'gallery', state, scroll, mode: 'auto' });
   let cursor = entries.length - 1;
+  const traversals = [];
   const photos = Array.from({ length: 20 }, (_, i) => ({ number: i + 1 }));
   const emit = index => window.dispatchEvent(Object.assign(new Event('photochange'), { detail: { index } }));
   function traverse(next) {
@@ -104,8 +105,8 @@ function setup(path = '/fotografia/', { withHome = false, state = null, scroll =
       entries[cursor].state = state;
       if (path !== undefined) { entries[cursor].path = path; globalThis.location = new URL(path, location); }
     },
-    back() { if (cursor > 0) traverse(cursor - 1); },
-    forward() { if (cursor + 1 < entries.length) traverse(cursor + 1); }
+    back() { if (cursor > 0) { if (deferTraversal) traversals.push(cursor - 1); else traverse(cursor - 1); } },
+    forward() { if (cursor + 1 < entries.length) { if (deferTraversal) traversals.push(cursor + 1); else traverse(cursor + 1); } }
   };
   Object.assign(globalThis, { window, history, location: new URL(path, 'https://gilabert.design'),
     sessionStorage: {
@@ -119,7 +120,35 @@ function setup(path = '/fotografia/', { withHome = false, state = null, scroll =
     close() { window.scrollY = this.returnScroll; this.isOpen = false; emit(null); }
   };
   const { initial, restoreScroll } = connectPhotoLinks(photos, detail);
-  return { window, history, detail, initial, restoreScroll, entries, storage, current: () => entries[cursor] };
+  return { window, history, detail, initial, restoreScroll, entries, storage, current: () => entries[cursor],
+    finishTraversal() { assert.ok(traversals.length); traverse(traversals.shift()); } };
+}
+
+// history.back() completes in another task. A new tap can arrive after the
+// return settles but before that old traversal has reached the gallery URL.
+for (const decoding of [false, true]) {
+  const test = setup('/fotografia/', { deferTraversal: true });
+  test.detail.open(0);
+  test.detail.close();
+  assert.equal(location.pathname, '/fotografia/1');
+  if (decoding) test.detail.isOpen = true;
+  else test.detail.open(1);
+  test.finishTraversal();
+  await flush();
+  assert.equal(test.detail.isOpen, true,
+    'The previous dismissal must not cancel a new tap' + (decoding ? ' while it decodes.' : '.'));
+  if (decoding) test.detail.open(1);
+  assert.equal(location.pathname, '/fotografia/2');
+  assert.equal(test.entries.length, 2, 'Repeated opening retains one gallery entry and one photo entry.');
+  test.history.back();
+  test.finishTraversal();
+  await flush();
+  assert.equal(test.detail.isOpen, false, 'A subsequent user Back still closes the new photo.');
+  assert.equal(location.pathname, '/fotografia/');
+  test.history.forward();
+  test.finishTraversal();
+  await flush();
+  assert.equal(test.detail.selected, 1, 'Forward restores the new photo, not the old dismissal.');
 }
 
 // Close after browsing to photo 20 keeps its revealed position through Back.

@@ -411,8 +411,8 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (shade.value < 0 || shade.value > 1) { shade.value = clamp(shade.value, 0, 1); shade.velocity = 0; }
     render(now);
     if (closing && shade.value < .003 && (returning ? zoom.value === 0 && y.value === 0 && pullX.value === 0 && Math.abs(position.value - position.target) < .001 : fade.value < .002)) {
-      handoff();
       dialog.close();
+      finishClose();
       return;
     }
     if (moving || revealStarted >= 0 || coverStarted >= 0 || closing) frame = requestAnimationFrame(tick);
@@ -427,8 +427,9 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   async function open(index, options = {}) {
     const interrupting = dialog.open && closing;
-    if (index < 0 || index >= photographs.length || (dialog.open || opening) && !interrupting) return;
+    if (index < 0 || index >= photographs.length || dialog.open && !interrupting) return;
     if (interrupting && index === selected && !opening) { resumeClosing(true); return; }
+    if (opening || interrupting) releaseOpening();
     opening = true;
     const version = ++openVersion;
     if (interrupting) {
@@ -436,7 +437,6 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       // and backdrop so switching never waits for the old closing animation.
       cancelAnimationFrame(frame); frame = 0;
       clearOpeningTint();
-      releaseOpening();
     }
     beforeOpen();
     opener = photographs[index].print;
@@ -794,10 +794,10 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }, { capture: true, passive: false });
   close.addEventListener('click', () => dismiss(false));
   dialog.addEventListener('cancel', function(event) { event.preventDefault(); dismiss(false); });
-  dialog.addEventListener('close', function() {
-    // A completed close can be followed immediately by another open, before
-    // this event arrives. Do not clear that new image or its springs.
-    if (dialog.open) return;
+  function finishClose() {
+    // Finish in the closing frame. The native close event arrives later and
+    // must not clear a fresh tap, including one still waiting for its image.
+    if (dialog.open || opening || selected < 0) return;
     dialog.removeAttribute('aria-modal');
     pageContent.forEach(element => { element.inert = false; });
     cancelAnimationFrame(frame); frame = 0;
@@ -812,7 +812,8 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     panels.clear();
     if (dialog.contains(document.activeElement)) restoreFocus();
     window.dispatchEvent(new CustomEvent('photochange', { detail: { index: null } }));
-  });
+  }
+  dialog.addEventListener('close', finishClose);
 
   document.addEventListener('keydown', function(event) {
     if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing ||

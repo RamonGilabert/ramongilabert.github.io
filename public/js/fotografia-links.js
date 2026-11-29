@@ -6,6 +6,7 @@ export function connectPhotoLinks(photographs, detail) {
   let active = -1;
   let following = false;
   let navigation = 0;
+  let returningToGallery = false;
   // This document owns gallery scroll for every entry, including modal history.
   // Full-page returns restore only after the gallery has rebuilt its geometry.
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -42,29 +43,43 @@ export function connectPhotoLinks(photographs, detail) {
     return state;
   }
 
+  function updatePhotoURL(index) {
+    const route = routeFromURL();
+    if (!route || !photographs[index] || route.index === index) return;
+    const path = gallery + photographs[index].number + location.search;
+    if (route.photo) history.replaceState(history.state, '', path);
+    else history.pushState({ ...history.state, photoDetail: true }, '', path);
+  }
+
   const initial = routeFromURL()?.index ?? -1;
 
   window.addEventListener('photochange', function(event) {
     const index = event.detail.index;
     active = index === null ? -1 : index;
-    if (following) return;
+    if (following || returningToGallery) return;
     const route = routeFromURL();
     if (!route) return;
     if (index === null) {
       if (!route.photo) return;
-      if (history.state?.photoDetail) history.back();
+      if (history.state?.photoDetail) {
+        returningToGallery = true;
+        history.back();
+      }
       else history.replaceState(galleryState(), '', gallery + location.search);
-    } else {
-      if (!photographs[index] || route.index === index) return;
-      const path = gallery + photographs[index].number + location.search;
-      if (route.photo) history.replaceState(history.state, '', path);
-      else history.pushState({ ...history.state, photoDetail: true }, '', path);
-    }
+    } else updatePhotoURL(index);
   });
 
   window.addEventListener('popstate', async function() {
     const route = routeFromURL();
+    const completedReturn = returningToGallery && route && !route.photo && history.state?.fotografiaScrollKey === scrollKey;
+    returningToGallery = false;
     if (!route) return;
+    // This traversal belongs to the photo that already closed. A fresh tap
+    // may already be open or decoding; it must keep ownership of the lightbox.
+    if (completedReturn) {
+      if (active >= 0) updatePhotoURL(active);
+      return;
+    }
     if (!following && route.index === active && (active >= 0 || !detail.isOpen)) return;
     const version = ++navigation;
     following = true;
