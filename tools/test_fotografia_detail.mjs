@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import { advanceSpring, createDismissGesture, createWheelSwipe, createWheelDirection, dismissalOpacity, sampleVelocity, shouldDismissPull, swipeTarget } from '../public/js/fotografia-motion.js';
+import { advanceSpring, createDismissGesture, createWheelSwipe, createWheelDirection, dismissalOpacity, sampleVelocity, shouldDismissPull, swipeTarget, retargetReturn } from '../public/js/fotografia-motion.js';
 import { measureLightbox } from '../public/js/lightbox-layout.js';
 import { connectPressFeedback } from '../public/js/press.js';
 
@@ -590,7 +590,7 @@ function returnBounds() {
   const [, x, y] = panel.element.style.transform.match(/translate3d\(([^p]+)px,([^p]+)px,0\)/).map(Number);
   const [, dx, dy, scale] = panel.print.style.transform.match(/translate3d\(([^p]+)px,([^p]+)px,0\) scale\(([^)]+)\)/).map(Number);
   return { left: baseX + x + returnContext.width / 2 + dx - panel.width * scale / 2,
-    bottom: baseY + y + panel.centerY + dy + panel.width * .75 * scale / 2 };
+    bottom: baseY + y + panel.centerY + dy + panel.width * .75 * scale / 2, width: panel.width * scale };
 }
 returnContext.render(0);
 assert.equal(returnContext.panels.get(1).element.style.visibility, 'hidden', 'A diagonal return cannot expose a neighboring photo.');
@@ -654,6 +654,64 @@ assert.equal(returnContext.zoom.velocity, -.2, 'The existing spring velocity sur
 assert.equal(returnContext.dialog.style.top, '521px', 'Reopening anchors the same page layer at the new scroll position.');
 assert.equal(returnContext.returnPanel, null);
 returnContext.restoreReturn();
+
+// Dismiss while the carousel is still moving across the midpoint between two
+// photos. Use the actual dismissal and renderer, not a stubbed close action.
+{
+  const functions = ['reset', 'frequency', 'scrollToPhoto', 'dismiss'].map(name =>
+    source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))[0]).join('\n');
+  const gallery = {};
+  Object.assign(returnContext, {
+    gallery, focusReturn: gallery, opening: false, selected: 2, source: null,
+    performance: { now: () => 100 }, retargetReturn,
+    settings: { red: false, effect: 'page' }, decoded: new Map(),
+    wheelSwipe: { reset() {} }, trackpad: { lock() {} },
+    stopScroll() {}, releaseOpening() {}, releaseDialog() {}, holdReturnedCaption() {},
+    restoreSource() { if (returnContext.source) returnContext.source.style.opacity = ''; returnContext.source = null; },
+    prepareGallery() { return { left: 90, right: 340, top: 450, bottom: 637.5, width: 250, height: 187.5 }; }
+  });
+  returnContext.dialog.open = true;
+  for (const panel of returnContext.panels.values()) panel.element.remove = function() {};
+  vm.runInContext(functions, returnContext);
+  for (const [position, velocity] of [[2.49, 4], [1.51, -4]]) for (const originalPhoto of [2, 1]) {
+    returnContext.restoreReturn();
+    returnContext.closing = returnContext.returning = false;
+    returnContext.reset(returnContext.position, position);
+    returnContext.position.target = velocity > 0 ? 3 : 1;
+    returnContext.position.velocity = velocity;
+    returnContext.reset(returnContext.zoom, originalPhoto === 2 ? 1 : .4);
+    returnContext.reset(returnContext.pullX, 32); returnContext.pullX.velocity = 180;
+    returnContext.reset(returnContext.y, 80); returnContext.y.velocity = 400;
+    returnContext.reset(returnContext.shade, .97); returnContext.reset(returnContext.fade, 1);
+    returnContext.reset(returnContext.press, 1);
+    returnContext.origin = { index: originalPhoto,
+      rect: { left: 90, top: 450, bottom: 637.5, width: 250, height: 187.5 } };
+    returnContext.render(0);
+    const before = returnBounds();
+    const horizontalVelocity = returnContext.pullX.velocity - returnContext.position.velocity * returnContext.stride;
+    returnContext.dismiss();
+    returnContext.render(100);
+    const after = returnBounds();
+    for (const key of ['left', 'bottom', 'width']) assert.ok(Math.abs(after[key] - before[key]) < 1e-9,
+      `Dismissal must preserve the currently displayed ${key}, even when the opening belonged to another photo.`);
+    assert.equal(returnContext.shade.value, .97, 'The backdrop cannot disappear at the handoff.');
+    assert.equal(returnContext.pullX.velocity - returnContext.position.velocity * returnContext.stride, horizontalVelocity,
+      'The displayed horizontal velocity survives the change from carousel to return.');
+    let opacity = returnContext.shade.value;
+    for (let frame = 1; frame <= 80; frame++) {
+      for (const state of [returnContext.position, returnContext.zoom, returnContext.pullX, returnContext.y, returnContext.shade]) {
+        advanceSpring(state, 1 / 120, returnContext.frequency(state));
+      }
+      returnContext.render(100 + frame * 1000 / 120);
+      assert.equal(returningPanel.element.style.visibility, '', 'Horizontal momentum cannot hide the returning photo.');
+      assert.equal(returnContext.panels.get(3).element.style.visibility, 'hidden', 'The neighboring photo cannot replace the return.');
+      assert.ok(returnContext.shade.value <= opacity && opacity - returnContext.shade.value < .06,
+        'The grid emerges through intermediate backdrop opacity values.');
+      opacity = returnContext.shade.value;
+    }
+  }
+  returnContext.restoreReturn();
+}
 
 // Controls and image geometry stay relative to the lightbox's page layer,
 // even when its document position differs from the visible viewport origin.

@@ -572,8 +572,14 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (focusReturn !== gallery) focusReturn = photographs[index].print;
     returning = settings.effect !== 'detail' && rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.left < width && rect.bottom > 0 && rect.top < height;
     holdReturnedCaption(index);
-    scrollToPhoto(index);
     if (returning) {
+      // Carry the displayed carousel offset and velocity into this photo's
+      // return. The carousel index must not cross into a neighbor mid-close.
+      pullX.value += (index - position.value) * stride;
+      pullX.velocity -= position.velocity * stride;
+      reset(position, index);
+      // Adjacent photos are full size even if the original is still opening.
+      if (origin.index !== index) reset(zoom, 1);
       origin = { index: index, rect: rect };
       restoreSource();
       opener = source = photographs[index].print;
@@ -582,6 +588,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       press.target = fade.target = 1;
       liftReturn(index);
     } else {
+      scrollToPhoto(index);
       restoreSource();
       pullX.target = 0;
       y.target = y.value > 0 ? Math.min(height * .6, y.value + Math.max(0, y.velocity) * .18) : 0;
