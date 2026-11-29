@@ -138,3 +138,12 @@ The user physically accepted the current local trackpad motion. Physical iPhone 
 Photographs use the same temporary WebGL renderer in every browser, including direct photo arrivals. It preserves the original exposure, saturation, and tint curve in sRGB, with premultiplied alpha to avoid brightening translucent pixels in Safari. Text keeps its original small SVG grain mask. GPU resources are released on completion, cancellation, and detail close; unavailable contexts use the original SVG effect. The photograph stagger is 200ms. Captions start 1400ms after their own photograph, use the same 200ms stagger, and finish alongside it. Initial hiding never uses the normal caption opacity transition.
 
 Local review verification: the original SVG and corrected WebGL reveal were compared side by side in Safari 18.6 and Chrome 157. A full gallery refresh was sampled for 198 frames in Chrome: captions stayed hidden until their delayed reveal, no opacity transition flashed, and all temporary canvases were released. Early close on a direct photo route released its canvas and filter resources. Physical Safari smoothness still needs Ramon’s visual review. Ramon approved pushing this version to production for mobile testing on November 28, 2026. The Pages workflow is prepared; the terminal currently cannot resolve github.com, so the actual push and deployment are still pending.
+
+
+## Latest interaction direction — November 29, 2026
+
+Ramon explicitly requests that titles follow the returning photo again. The gallery caption translates with its rendered bottom-left edge without scaling the text; lightbox metadata follows a held pull and cancelled pull recovery. Mobile movement keeps direct one-to-one finger tracking, responds earlier in scale and backdrop, and lands position and scale with one matching, lightly underdamped pace. Preserve the existing carousel destination preparation and immediate retap handling.
+
+Ramon explicitly authorized automatic publication of all future changes to this site to GitHub and production: “Publish automatically all the timr.” Run relevant checks and publish completed edits without asking again, while respecting any tool-enforced approval requirements.
+
+The controller regression includes real diagonal releases at 30/60/120 Hz. Physical iPhone feel still requires the user's on-device review; do not equate these checks with a physical-device test.

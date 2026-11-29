@@ -209,8 +209,8 @@ openingContext.y.value = 150;
 assert.equal(firstCaption.classList.contains('is-detail-caption'), true, 'An unfinished pull keeps its own gallery title hidden.');
 openingContext.closing = openingContext.returning = true;
 openingContext.revealReturnedCaption();
-assert.equal(firstCaption.classList.contains('is-detail-caption'), false, 'Revealing a title starts its stationary fade.');
-assert.deepEqual(firstCaption.style, {}, 'The caption stays at its gallery position; no transform follows the photo.');
+assert.equal(firstCaption.classList.contains('is-detail-caption'), false, 'Revealing a title starts its following fade.');
+assert.equal(firstCaption.style.translate, '', 'The title starts from its gallery position before the return renderer runs.');
 openingContext.y.value = 0;
 
 // The actual async opener cannot cancel or restart the previous CSS fade.
@@ -218,7 +218,7 @@ const replacement = openingContext.openPhoto(1, { keyboard: false });
 pending.get(1)({});
 await replacement;
 assert.equal(firstCaption.classList.contains('is-detail-caption'), false);
-assert.deepEqual(firstCaption.style, {});
+assert.equal(firstCaption.style.translate, '', 'Reopening clears the previous title translation.');
 openingContext.holdReturnedCaption(1);
 assert.equal(firstCaption.classList.contains('is-detail-caption'), false);
 openingContext.holdReturnedCaption(0);
@@ -261,6 +261,7 @@ assert.ok(selectSource && tickSource);
   assert.equal(order.length, 8);
 }
 const captionContext = {
+  reset(state, value) { state.value = state.target = value; state.velocity = 0; },
   photographs: Array.from({ length: 2 }, (_, i) => ({ print: { style: {} }, image: { alt: 'Photo ' + i },
     caption: captionElement(), ratio: .75 })),
   panels: new Map([0, 1].map(i => [i, { image: { complete: true, naturalWidth: 300 } }])),
@@ -303,7 +304,7 @@ assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail
 captionContext.zoom.value = .02;
 captionContext.step(336);
 assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail-caption'), false,
-  'The stationary title fades in as the returning photo approaches the grid.');
+  'The following title fades in as the returning photo approaches the grid.');
 captionContext.holdReturnedCaption(1);
 captionContext.closing = false;
 captionContext.step(352);
@@ -564,7 +565,7 @@ assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.pullX));
 assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.shade), 'The background returns with the photo, without a slow tail.');
 const returnFrequency = pull.frequency(pull.zoom);
 pull.touchInput.matches = false;
-assert.ok(returnFrequency < pull.frequency(pull.zoom), 'Touch dismissal is softer than the desktop return.');
+assert.equal(returnFrequency, pull.frequency(pull.zoom), 'Return keeps a relaxed pace; mobile damping adds a gentle rebound.');
 pull.closing = pull.returning = false;
 assert.ok(openingFrequency < pull.frequency(pull.zoom), 'Touch opening is softer than the desktop opening.');
 pull.touchInput.matches = true;
@@ -578,8 +579,8 @@ for (const fps of [30, 60, 120]) {
     assert.ok(opening.value >= 0 && opening.value <= 1 && returning.value >= 0 && returning.value <= 1,
       'The softer mobile springs remain bounded at every refresh rate.');
     if (frame === Math.round(fps * .2)) {
-      assert.ok(opening.value > .8 && opening.value < .95, 'Opening leaves room for a softer landing without feeling delayed.');
-      assert.ok(returning.value > .2 && returning.value < .35, 'Dismissal keeps a gentler pace than opening.');
+      assert.ok(opening.value > .9 && opening.value < .98, 'Opening leaves room for a softer landing without feeling delayed.');
+      assert.ok(returning.value > .14 && returning.value < .19, 'Dismissal keeps a gentler pace than opening.');
     }
   }
   assert.equal(opening.value, 1);
@@ -755,7 +756,7 @@ returnContext.restoreReturn();
     const before = returnBounds();
     const horizontalVelocity = returnContext.pullX.velocity - returnContext.position.velocity * returnContext.stride;
     returnContext.dismiss();
-    assert.equal(returnContext.captionHidden, true, 'The committed dismissal holds the title for its later stationary fade.');
+    assert.equal(returnContext.captionHidden, true, 'The committed dismissal holds the title for its later following fade.');
     returnContext.render(100);
     const after = returnBounds();
     for (const key of ['left', 'bottom', 'width']) assert.ok(Math.abs(after[key] - before[key]) < 1e-9,

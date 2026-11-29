@@ -1,4 +1,4 @@
-import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, createWheelDirection, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from './fotografia-motion.js?v=81';
+import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, createWheelDirection, closingTintAt, dismissalOpacity, sampleVelocity, shouldDismissPull, retargetReturn } from './fotografia-motion.js?v=82';
 import { createExposure } from './photographic.js?v=47';
 import { settings, pressFeedback } from './site.js?v=70';
 import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=2';
@@ -62,9 +62,9 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   function frequency(state) {
     const geometry = state === zoom || state === y || state === pullX;
-    if (closing && (state === shade || returning && geometry)) return touchInput.matches ? 13 : 16;
+    if (closing && (state === shade || returning && geometry)) return 16;
     // Keep the photo and its cover at one relaxed pace on touch screens.
-    if (touchInput.matches && (geometry || state === shade)) return 18;
+    if (touchInput.matches && (geometry || state === shade)) return 22;
     return state === press ? 38 : state === position ? 16 : state === fade ? 20 : state === zoom ? 26 : state === y || state === pullX ? 18 :
       state === ink || state === caption ? (state.target ? 12 : 30) : 22;
   }
@@ -247,6 +247,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     const element = photographs[index].caption;
     if (returnedCaption !== element) releaseReturnedCaption();
     returnedCaption = element;
+    element.style.translate = '';
     element.classList.add('is-detail-caption');
   }
 
@@ -257,7 +258,17 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function releaseReturnedCaption() {
     if (!returnedCaption) return;
     revealReturnedCaption();
+    returnedCaption.style.translate = '';
     returnedCaption = null;
+  }
+
+  function positionReturnedCaption(panel, scale, dx, dy, offset) {
+    if (!returnedCaption || !closing || !returning) return;
+    // Use the same geometry as the photo. Move the text without scaling its
+    // type, and land exactly at its original position in the gallery.
+    const left = width * .5 + dx + pullX.value + offset - panel.width * scale * .5;
+    const bottom = panel.centerY + dy + y.value + panel.width * photographs[origin.index].ratio * scale * .5;
+    returnedCaption.style.translate = (left - origin.rect.left) + 'px ' + (bottom - origin.rect.bottom) + 'px';
   }
 
   // Reveal the actual print in the same frame that removes its modal copy.
@@ -364,7 +375,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     for (let index = first; index <= last; index++) {
       const panel = panelAt(index);
       const travel = index === origin.index ? 1 - zoom.value : 0;
-      const scale = (1 + (origin.rect.width / panel.width - 1) * travel) * press.value * (1 - .24 * clamp(y.value / height, 0, 1));
+      const scale = (1 + (origin.rect.width / panel.width - 1) * travel) * press.value * (1 - (touchInput.matches ? .42 : .24) * clamp(y.value / height, 0, 1));
       const dx = (origin.rect.left + origin.rect.width * .5 - width * .5) * travel;
       const dy = (origin.rect.top + origin.rect.height * .5 - panel.centerY) * travel;
       const offset = returnPanel?.panel === panel ? (index - position.value) * stride : 0;
@@ -375,6 +386,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
         panel.element.setAttribute('aria-hidden', String(!panel.active));
       }
       panel.print.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + scale + ')';
+      if (index === origin.index) positionReturnedCaption(panel, scale, dx, dy, offset);
       const developing = progress < 1 && index === exposureIndex;
       if (developing || panel.developing) {
         if (developing && !panel.exposure) panel.exposure = createExposure(false, panel.image);
@@ -389,6 +401,8 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     track.style.opacity = fade.value;
     close.style.opacity = ink.value;
     info.style.opacity = caption.value;
+    info.style.transform = pointer?.axis === 'y' || closing && returning || !browsing && (y.value !== 0 || pullX.value !== 0) ?
+      'translate3d(' + pullX.value + 'px,' + y.value + 'px,0)' : '';
     if (progress === 1) revealStarted = -1;
   }
 
@@ -415,13 +429,22 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       if (pointer && pointer.axis === 'y' && (state === pullX || state === y || state === shade)) continue;
       if (state === shade && coverStarted >= 0) continue;
       if (reducedMotion.matches) reset(state, state.target);
-      else moving = advanceSpring(state, seconds, frequency(state), touchInput.matches && state === zoom ? .78 : 1) || moving;
+      else {
+        const rebound = touchInput.matches && (state === zoom || closing && returning && (state === y || state === pullX));
+        moving = advanceSpring(state, seconds, frequency(state), rebound ? (closing ? .88 : .84) : 1) || moving;
+      }
     }
-    if (y.value < 0) { y.value = 0; y.velocity = 0; }
+    if (y.value < 0 && !(closing && returning)) { y.value = 0; y.velocity = 0; }
     if (shade.value < 0 || shade.value > 1) { shade.value = clamp(shade.value, 0, 1); shade.velocity = 0; }
-    // Let the return nearly settle at the grid before its stationary title fades in.
+    // Bring the following title in during the final glide, not at release.
     // Keep this in the spring loop so a fresh opening cancels it immediately.
-    if (closing && now - closingStarted >= 300 && (!returning || Math.abs(zoom.value) < .035 && Math.abs(zoom.velocity) < .7)) revealReturnedCaption();
+    if (closing && now - closingStarted >= 220 && (!returning || Math.abs(zoom.value) < .08)) revealReturnedCaption();
+    // Pixel displacements should not keep an invisible return alive for a
+    // second. Snap only below a quarter pixel and at negligible velocity.
+    if (closing && returning && Math.abs(zoom.value) < .001 && Math.abs(zoom.velocity) < .02 &&
+      Math.abs(y.value) < .25 && Math.abs(y.velocity) < 3 && Math.abs(pullX.value) < .25 && Math.abs(pullX.velocity) < 3) {
+      reset(zoom, 0); reset(y, 0); reset(pullX, 0);
+    }
     render(now);
     if (closing && shade.value < .003 && (returning ? zoom.value === 0 && y.value === 0 && pullX.value === 0 && Math.abs(position.value - position.target) < .001 : fade.value < .002)) {
       dialog.close();
@@ -662,7 +685,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       y.value = Math.max(0, pointer.offset + dy);
       y.velocity = velocity.y;
       const previousShade = shade.value;
-      shade.value = pointer.shade * dismissalOpacity(y.value - pointer.offset, height);
+      shade.value = pointer.shade * dismissalOpacity(y.value - pointer.offset, height, touchInput.matches);
       shade.velocity = (shade.value - previousShade) / seconds;
     }
     pointer.lastX = x; pointer.lastY = pointY; pointer.time = time;
