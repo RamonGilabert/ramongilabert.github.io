@@ -109,7 +109,9 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
 .detail {
   --detail-paper: var(--paper);
   --detail-ink: rgba(36, 36, 34, .5);
-  position: fixed;
+  /* Fixed layers are clipped above Safari's floating toolbar. Stay in page
+     coordinates for the whole interaction, including opening and return. */
+  position: absolute;
   z-index: 10;
   inset: 0;
   width: 100%;
@@ -122,17 +124,15 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
   outline: none;
   color: var(--detail-ink);
   background: transparent;
-  overflow: hidden;
+  overflow: visible;
   overscroll-behavior: contain;
   touch-action: none;
 }
 .detail[data-background='black'] { --detail-paper: #000; --detail-ink: rgba(247, 247, 245, .5); }
 .detail::backdrop { background: transparent; }
-.detail.is-returning { position: absolute; overflow: visible; }
 .detail.is-closing, .detail.is-closing * { pointer-events: none; }
-.detail.is-returning .detail-background { bottom: auto; height: 100lvh; }
 .detail > .detail-panel { z-index: 1; }
-.detail-background { position: absolute; inset: 0; background: var(--detail-paper); pointer-events: none; transition: background-color 200ms; }
+.detail-background { position: absolute; inset: 0 0 auto; height: 100lvh; background: var(--detail-paper); pointer-events: none; transition: background-color 200ms; }
 .detail-ui { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .detail-close { position: absolute; top: max(32px, calc(env(safe-area-inset-top) + 16px)); right: var(--edge); padding: 0; font-size: 16px; line-height: 1.35; pointer-events: auto; }
 .detail-close::before { content: ''; position: absolute; inset: -12px; }
@@ -141,7 +141,7 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
 .detail-info { position: absolute; left: var(--edge); bottom: max(44px, calc(env(safe-area-inset-bottom) + 24px)); min-height: 73px; max-width: calc(100% - 2 * var(--edge)); font-size: 16px; line-height: 1.35; }
 .detail-info p { margin: 0; }
 .detail-info p + p { margin-top: 4px; }
-.detail-stage { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: none; outline: none; }
+.detail-stage { position: absolute; inset: 0 0 auto; height: 100lvh; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: none; outline: none; }
 .detail[open] .detail-stage { overscroll-behavior: contain; }
 .detail-stage::-webkit-scrollbar { display: none; }
 .detail-stage.is-native { scroll-snap-type: x mandatory; }

@@ -2,9 +2,10 @@
 export function measureLightbox(view) {
   const width = view.clientWidth;
   const height = view.clientHeight;
+  const top = view.getBoundingClientRect().top;
   const edge = width <= 700 ? 24 : Math.min(88, Math.max(24, width * .046));
-  const imageTop = view.querySelector('.detail-close').getBoundingClientRect().bottom + 24;
-  const imageBottom = Math.max(imageTop + 48, view.querySelector('.detail-info').getBoundingClientRect().top - 24);
+  const imageTop = view.querySelector('.detail-close').getBoundingClientRect().bottom - top + 24;
+  const imageBottom = Math.max(imageTop + 48, view.querySelector('.detail-info').getBoundingClientRect().top - top - 24);
   return { width, height, edge, imageTop, imageBottom };
 }
 

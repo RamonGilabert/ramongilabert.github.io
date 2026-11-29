@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { advanceSpring, dismissalOpacity } from '../public/js/fotografia-motion.js';
+import { measureLightbox } from '../public/js/lightbox-layout.js';
 
 const source = await fs.readFile(new URL('../public/js/fotografia-detail.js', import.meta.url), 'utf8');
 const resume = source.match(/  function resumeClosing\(freshInput = false\) \{[\s\S]*?\n  \}/)?.[0];
@@ -259,7 +260,6 @@ const returnSources = ['liftReturn', 'restoreReturn', 'render'].map(name => {
   assert.ok(body, name);
   return body;
 }).join('\n');
-const returnClasses = new Set();
 const returnContext = {
   returnPanel: null, nativeScroll: false, closing: true, returning: true,
   position: spring(2.2, -.4), y: spring(150, -60), zoom: spring(.3, -.2), press: spring(1),
@@ -271,7 +271,7 @@ const returnContext = {
   panels: new Map(), slots: [],
   stage: { scrollLeft: 0 }, backdrop: { style: {} }, track: { style: {} },
   close: { style: {} }, info: { style: {} },
-  dialog: { style: {}, classList: { add(name) { returnClasses.add(name); }, remove(name) { returnClasses.delete(name); } },
+  dialog: { style: { top: '421px' },
     append(element) { element.parent = this; } },
   exposureProgress: () => 1, positionReturnedCaption() {},
   clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
@@ -292,7 +292,7 @@ function returnBounds() {
   const panel = returningPanel;
   const parent = panel.element.parent;
   const baseX = parent === returnContext.dialog ? 0 : parent.index * returnContext.stride - returnContext.stage.scrollLeft;
-  const baseY = parent === returnContext.dialog ? parseFloat(returnContext.dialog.style.top) - returnContext.window.scrollY : 0;
+  const baseY = parseFloat(returnContext.dialog.style.top) - returnContext.window.scrollY;
   const [, x, y] = panel.element.style.transform.match(/translate3d\(([^p]+)px,([^p]+)px,0\)/).map(Number);
   const [, dx, dy, scale] = panel.print.style.transform.match(/translate3d\(([^p]+)px,([^p]+)px,0\) scale\(([^)]+)\)/).map(Number);
   return { left: baseX + x + returnContext.width / 2 + dx - panel.width * scale / 2,
@@ -305,7 +305,6 @@ returnContext.liftReturn(2);
 returnContext.render(16);
 assert.equal(returningPanel.element.parent, returnContext.dialog, 'The returning print leaves the clipped scroller.');
 assert.equal(returnContext.dialog.style.top, '421px', 'The absolute layer stays at the current page position.');
-assert.ok(returnClasses.has('is-returning'));
 assert.ok(Math.abs(returnBounds().left - beforeLift.left) < 1e-9, 'Moving the node preserves its horizontal position.');
 assert.equal(returnBounds().bottom, beforeLift.bottom, 'Moving the node preserves its bottom edge, even outside the viewport.');
 returnContext.photographs[2].image = { getBoundingClientRect() {
@@ -327,10 +326,21 @@ assert.equal(returningPanel.image, sameImage, 'No new decode or image swap is in
 assert.equal(returningPanel.print, samePrint);
 assert.equal(returningPanel.element.parent, returnContext.slots[2]);
 assert.equal(returnContext.zoom.velocity, -.2, 'The existing spring velocity survives the layer change.');
-assert.equal(returnContext.dialog.style.top, '');
+assert.equal(returnContext.dialog.style.top, '521px', 'Reopening anchors the same page layer at the new scroll position.');
 assert.equal(returnContext.returnPanel, null);
-assert.equal(returnClasses.has('is-returning'), false);
 returnContext.restoreReturn();
+
+// Controls and image geometry stay relative to the lightbox's page layer,
+// even when its document position differs from the visible viewport origin.
+for (const top of [0, 100, -30]) {
+  const frame = measureLightbox({ clientWidth: 390, clientHeight: 700,
+    getBoundingClientRect() { return { top }; },
+    querySelector(selector) { return { getBoundingClientRect() {
+      return selector === '.detail-close' ? { bottom: top + 56 } : { top: top + 600 };
+    } }; }
+  });
+  assert.deepEqual(frame, { width: 390, height: 700, edge: 24, imageTop: 80, imageBottom: 576 });
+}
 
 // Preserve the gallery's scroll position without clipping the document. Touch
 // and wheel already belong to the dialog; keyboard scrolling must also stay put.
@@ -404,7 +414,7 @@ const closedSource = source.match(/  dialog.addEventListener\('close', function\
 const layerClasses = new Set();
 const queuedCloses = [];
 const lifecycle = {
-  dialog: { open: true, modal: true,
+  dialog: { open: true, modal: true, style: { top: '421px' },
     classList: { add(name) { layerClasses.add(name); }, remove(name) { layerClasses.delete(name); } },
     matches() { return this.modal; },
     close() { this.open = this.modal = false; queuedCloses.push(() => lifecycle.onClose()); },
@@ -427,6 +437,7 @@ assert.equal(layerClasses.has('is-closing'), true);
 assert.equal(lifecycle.window.scrollY, 421);
 queuedCloses.shift()();
 lifecycle.presentDialog();
+assert.equal(lifecycle.dialog.style.top, '421px', 'The modal uses the existing page position without a fixed viewport layer.');
 assert.equal(lifecycle.dialog.modal, true, 'An interrupted return becomes modal again immediately.');
 assert.equal(layerClasses.has('is-closing'), false);
 queuedCloses.shift()();

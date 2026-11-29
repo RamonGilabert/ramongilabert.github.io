@@ -1,7 +1,7 @@
 import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, closingTintAt, dismissalOpacity, retargetReturn } from './fotografia-motion.js?v=49';
 import { createExposure } from './photographic.js?v=47';
 import { settings } from './site.js?v=57';
-import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=1';
+import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=2';
 
 // One spring loop owns the photograph and its presentation. Browsers without
 // wheel momentum phases can fall back to their native horizontal scroller.
@@ -143,6 +143,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function presentDialog() {
     // Keep Safari's root scroll view unchanged. Input is contained by the
     // dialog; toggling page overscroll also changes its native bounce state.
+    dialog.style.top = window.scrollY + 'px';
     dialog.classList.remove('is-closing');
     if (dialog.open && !dialog.matches(':modal')) dialog.close();
     if (!dialog.open) dialog.showModal();
@@ -161,11 +162,10 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   function liftReturn(index) {
     // A thumbnail can extend under Safari's toolbar. Its returning image must
-    // leave both the clipped scroller and the fixed viewport to reach it.
+    // leave the horizontal scroller to reach it while the page scrolls.
     const panel = panelAt(index);
     returnPanel = { index, panel, scroll: window.scrollY, lastScroll: window.scrollY };
     dialog.style.top = window.scrollY + 'px';
-    dialog.classList.add('is-returning');
     dialog.append(panel.element);
     panel.element.style.transform = 'translate3d(' + (index - position.value) * stride + 'px,' + y.value + 'px,0)';
   }
@@ -176,15 +176,14 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     const travel = 1 - zoom.value;
     const offset = returnPanel.scroll - window.scrollY;
     if (offset && travel > 0) {
-      // Preserve the visible image when a scroll is followed by reopening it:
-      // its absolute page layer becomes a fixed modal layer again.
+      // Preserve the displayed photo when reopening re-anchors the modal at
+      // the current scroll position.
       origin.rect.top += offset / travel;
       origin.rect.bottom += offset / travel;
     }
     slots[index].append(panel.element);
     panel.element.style.transform = 'translate3d(0,' + y.value + 'px,0)';
-    dialog.classList.remove('is-returning');
-    dialog.style.top = '';
+    dialog.style.top = window.scrollY + 'px';
     returnPanel = null;
   }
 
