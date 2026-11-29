@@ -59,7 +59,8 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function frequency(state) {
-    return state === press ? 38 : state === position ? 16 : state === fade ? 20 : state === zoom || state === y && closing && returning ? 15 :
+    if (closing && returning && (state === zoom || state === y)) return 12;
+    return state === press ? 38 : state === position ? 16 : state === fade ? 20 : state === zoom ? 15 : state === y ? 18 :
       state === shade && closing ? 8 :
       state === ink || state === caption ? (state.target ? 12 : 30) : 22;
   }
@@ -618,7 +619,10 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (time - gesture.time > 100 || cancelled) position.velocity = y.velocity = shade.velocity = 0;
     press.target = zoom.target = shade.target = 1;
     const backgroundTap = !gesture.axis && gesture.background;
-    const pulledDown = gesture.axis === 'y' && y.value + y.velocity * .18 > height * .18;
+    // Let a short, deliberate flick carry the dismissal. A little travel is
+    // still required so lifting a finger after a tap cannot close the photo.
+    const pulledDown = gesture.axis === 'y' && y.value >= 24 &&
+      y.value + y.velocity * .24 > clamp(height * .14, 90, 140);
     if (!cancelled && (backgroundTap || pulledDown)) {
       dismiss(!backgroundTap);
     } else {

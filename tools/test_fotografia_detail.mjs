@@ -254,6 +254,33 @@ pull.tick(272);
 assert.equal(pull.pointer.axis, 'x');
 assert.ok(pull.zoom.value > beforeHorizontal, 'Horizontal browsing retains its opening animation.');
 
+// Short flicks use release speed; slow adjustments, taps, reversals, and a
+// cancelled gesture must still return to the lightbox. Run on phone and iPad.
+pull.dismiss = () => { pull.dismissed = pull.closing = pull.returning = true; };
+function pullDismisses(height, samples, released, cancelled = false) {
+  pull.height = height;
+  pull.dismissed = pull.closing = pull.returning = false;
+  pull.reset(pull.position, 0); pull.reset(pull.zoom, 1); pull.reset(pull.y, 0);
+  pull.reset(pull.shade, 1);
+  pull.beginGesture(100, 200, 0, 1, 'touch', 0);
+  for (const [time, distance] of samples) pull.moveGesture(100, 200 + distance, time);
+  pull.endGesture(released, cancelled);
+  return pull.dismissed;
+}
+for (const height of [667, 844, 1194]) {
+  assert.equal(pullDismisses(height, [[50, 40]], 60), true, 'A quick 40px flick dismisses.');
+  assert.equal(pullDismisses(height, [[400, 40]], 410), false, 'A slow 40px adjustment stays open.');
+  assert.equal(pullDismisses(height, [[600, 180]], 610), true, 'A long slow pull still dismisses.');
+  assert.equal(pullDismisses(height, [[8, 12]], 16), false, 'Tap-sized movement cannot dismiss, even at speed.');
+  assert.equal(pullDismisses(height, [[50, 40]], 250), false, 'Pausing removes old flick velocity.');
+  assert.equal(pullDismisses(height, [[160, 160], [220, 100]], 230), false, 'An upward reversal cancels the dismissal.');
+  assert.equal(pullDismisses(height, [[50, 180]], 60, true), false, 'Pointer cancellation never dismisses.');
+}
+const openingFrequency = pull.frequency(pull.zoom);
+pull.closing = pull.returning = true;
+assert.ok(pull.frequency(pull.zoom) < openingFrequency, 'The return has a looser spring than opening.');
+assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.y), 'Scale and offset keep the same straight return path.');
+
 // A partially offscreen thumbnail must be reachable without the stage clipping
 // the return. Exercise the real renderer before/after moving its existing node,
 // including horizontal motion and a page that has already been scrolled.
