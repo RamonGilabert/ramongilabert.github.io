@@ -53,6 +53,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   let nativeScroll = false;
   let wheelDragging = false;
   let openingTint = null;
+  let prepared = -1;
 
   function reset(state, value) {
     state.value = state.target = value;
@@ -154,10 +155,11 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   function prepareGallery(index) {
     const scroll = window.scrollY;
-    const rect = ensurePhotoVisible(index);
+    const rect = ensurePhotoVisible(index, index !== origin.index);
     // Move the covered gallery before the pull reveals it. Keep this absolute
     // layer at the same viewport position while the document changes offset.
     if (window.scrollY !== scroll) dialog.style.top = window.scrollY + 'px';
+    prepared = index;
     return rect;
   }
 
@@ -252,18 +254,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function releaseReturnedCaption() {
     if (!returnedCaption) return;
     revealReturnedCaption();
-    returnedCaption.style.translate = '';
     returnedCaption = null;
-  }
-
-  function positionReturnedCaption(panel, scale, dy) {
-    if (!returnedCaption) return;
-    // Keep the whole title below the moving print, rather than letting the
-    // print's bottom edge wipe across the letters as it shrinks into place.
-    const bottom = panel.centerY + y.value + dy + panel.width * photographs[origin.index].ratio * scale * .5;
-    const offset = closing && returning ? Math.max(0, bottom - origin.rect.bottom) : 0;
-    returnedCaption.style.translate = '0 ' + offset + 'px';
-    if (closing) revealReturnedCaption();
   }
 
   // Reveal the actual print in the same frame that removes its modal copy.
@@ -284,13 +275,18 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function select(index) {
+    // A swipe can select a neighbor before the opening cover has finished.
+    // Prepare it on the first opaque frame even if selection no longer changes.
+    if (dialog.open && !closing && shade.value > .999 && prepared !== index) prepareGallery(index);
     if (index !== selected) {
       restoreSource();
       releaseReturnedCaption();
       selected = index;
       const photo = photographs[index];
       status.textContent = (index + 1) + ' of ' + photographs.length + '. ' + photo.image.alt;
-      if (dialog.open && !closing) window.dispatchEvent(new CustomEvent('photochange', { detail: { index: index } }));
+      if (dialog.open && !closing) {
+        window.dispatchEvent(new CustomEvent('photochange', { detail: { index: index } }));
+      }
     }
     const panel = panels.get(index);
     if (!source && !closing && panel && panel.image.complete && panel.image.naturalWidth &&
@@ -376,7 +372,6 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
         panel.element.setAttribute('aria-hidden', String(!panel.active));
       }
       panel.print.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + scale + ')';
-      if (index === origin.index) positionReturnedCaption(panel, scale, dy);
       const developing = progress < 1 && index === exposureIndex;
       if (developing || panel.developing) {
         if (developing && !panel.exposure) panel.exposure = createExposure(false, panel.image);
@@ -443,6 +438,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (interrupting && index === selected && !opening) { resumeClosing(true); return; }
     if (opening || interrupting) releaseOpening();
     opening = true;
+    prepared = -1;
     const version = ++openVersion;
     if (interrupting) {
       // Hold the current frame while the tapped image decodes. Reuse the modal
@@ -599,6 +595,9 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       source.style.visibility = '';
       source.style.opacity = '0';
     }
+    // The caption stays in the gallery layout. Only its opacity changes, from
+    // the committed dismissal onward; an unfinished pull keeps it hidden.
+    revealReturnedCaption();
     releaseDialog();
     wake();
   }

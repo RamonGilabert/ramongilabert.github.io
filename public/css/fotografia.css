@@ -44,6 +44,7 @@ main { padding-bottom: 72px; }
   box-shadow: none;
   isolation: isolate;
   cursor: pointer;
+  touch-action: manipulation;
 }
 .print:focus { outline: none; }
 .print img {

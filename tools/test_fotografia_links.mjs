@@ -5,7 +5,7 @@ import { connectPhotoLinks } from '../public/js/fotografia-links.js';
 
 const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
 const source = await fs.readFile(new URL('../public/js/fotografia.js', import.meta.url), 'utf8');
-const ensureSource = source.match(/  function ensurePhotoVisible\(index\) \{[\s\S]*?\n  \}/)?.[0];
+const ensureSource = source.match(/  function ensurePhotoVisible\([^)]*\) \{[\s\S]*?\n  \}/)?.[0];
 assert.ok(ensureSource, 'Gallery provides the detail return callback.');
 assert.match(source, /createDetail\(photographs, reducedMotion, stopAnimations, ensurePhotoVisible\)/);
 
@@ -20,7 +20,7 @@ for (const speed of [0, .06, .16, .22, .32]) {
   } };
   const rect = () => {
     const top = roomTop + photo.y + (paintedScroll + viewport / 2 - roomTop - photo.y - photo.height / 2) * speed - paintedScroll;
-    return { top, bottom: top + photo.height };
+    return { top, bottom: top + photo.height, height: photo.height };
   };
   photo.image = { getBoundingClientRect: rect };
   const context = { photographs: [photo], viewport, window, frame: 3,
@@ -34,9 +34,11 @@ for (const speed of [0, .06, .16, .22, .32]) {
   assert.ok(returned.top >= 0 && returned.bottom <= viewport);
   context.ensure(0);
   assert.equal(scrolls.length, 1, 'Visible photos do not change scroll.');
-  photo.image.getBoundingClientRect = () => ({ top: -490, bottom: 10 });
+  photo.image.getBoundingClientRect = () => ({ top: -490, bottom: 10, height: 500 });
   context.ensure(0);
   assert.equal(scrolls.length, 1, 'Partly visible photos also retain scroll.');
+  context.ensure(0, true);
+  assert.equal(scrolls.length, 2, 'A newly browsed photo gets a full visible destination, even if a sliver was on screen.');
 }
 
 // A compositor-driven transform can still report its pre-scroll position in
@@ -59,6 +61,36 @@ for (const speed of [0, .06, .16, .22, .32]) {
   assert.equal(destination.left, 24);
   assert.equal(destination.width, 300);
   assert.notEqual(destination.top, stale.top);
+}
+
+// A native scroll timeline can report a visible old DOM rect after carousel
+// browsing has already moved the document. Never let it veto repositioning.
+{
+  const functions = ['driftAt', 'scrollFor'].map(name =>
+    source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))[0]).join('\n');
+  const scrolls = [];
+  const photo = { y: 2400, height: 260, width: 300, speed: .14, range: 220,
+    upward: true, nativeParallax: true };
+  let box = { top: 300, bottom: 520, left: 24, right: 324, width: 300, height: 220 };
+  photo.image = { getBoundingClientRect: () => box };
+  const context = { photographs: [photo], roomTop: 350, viewport: 844, frame: 0,
+    window: { scrollY: 0, innerHeight: 844, visualViewport: { height: 724 },
+      scrollTo({ top }) { this.scrollY = top; scrolls.push(top); } },
+    clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
+    cancelAnimationFrame() {}, draw() {} };
+  vm.createContext(context);
+  vm.runInContext(functions + '\n' + ensureSource, context);
+  let returned = context.ensurePhotoVisible(0);
+  assert.equal(scrolls.length, 1, 'An obsolete visible rect cannot strand the selected thumbnail offscreen.');
+  assert.ok(returned.top > 0 && returned.bottom < 724, 'Use the visible height below the expanded Safari toolbar.');
+  assert.equal(returned.top + photo.height / 2, 724 / 2);
+  // The reverse stale snapshot must not move a destination already in place.
+  box = { ...box, top: 2450, bottom: 2670 };
+  const before = context.window.scrollY;
+  returned = context.ensurePhotoVisible(0);
+  assert.equal(scrolls.length, 1, 'A stale offscreen rect cannot reposition an already visible thumbnail again.');
+  assert.equal(context.window.scrollY, before);
+  assert.ok(returned.top > 0 && returned.bottom < 724);
 }
 
 function setup(path = '/fotografia/', { withHome = false, state = null, scroll = 240, storage = new Map(), storageBlocked = false, deferTraversal = false } = {}) {

@@ -1,7 +1,8 @@
 // Fotografia — a thirteen-column room and a shortest-column contact sheet.
 // Native scrolling. No animation dependencies. All geometry is cached on layout.
 import { settle, transitionPlans } from './fotografia-motion.js?v=49';
-import { createDetail } from './fotografia-detail.js?v=75';
+import { createDetail } from './fotografia-detail.js?v=79';
+import { connectPhotoInput } from './fotografia-input.js?v=79';
 import { develop } from './photographic.js?v=47';
 import { settings, developText, arrive } from './site.js?v=70';
 import { connectPhotoLinks } from './fotografia-links.js?v=69';
@@ -117,12 +118,6 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
         print.href = '/fotografia/' + photo.number;
         print.setAttribute('aria-haspopup', 'dialog');
         print.setAttribute('aria-controls', 'photo-detail');
-        print.addEventListener('click', function(event) {
-          if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          detail.open(index, { keyboard: event.detail === 0 });
-        });
-        print.addEventListener('pointerdown', function() { detail.preload(index); }, { passive: true });
         image.width = photo.width;
         image.height = photo.height;
         image.draggable = false;
@@ -158,6 +153,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
     });
 
     room.append(fragment);
+    connectPhotoInput(room, photographs, detail);
     layout();
     room.setAttribute('aria-busy', 'false');
     message.textContent = '';
@@ -608,11 +604,15 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
     if (rearranging) { stopAnimations(); requestFrame(); }
   }
 
-  function ensurePhotoVisible(index) {
+  function ensurePhotoVisible(index, reveal = false) {
     const photo = photographs[index];
     const box = photo.image.getBoundingClientRect();
-    if (box.bottom <= 0 || box.top >= viewport) {
-      window.scrollTo({ top: Math.max(0, scrollFor(photo, viewport * .5)), behavior: 'instant' });
+    // Native parallax may still report its position before the last scroll.
+    // Decide visibility and the return destination from the same geometry.
+    const top = photo.nativeParallax ? roomTop + photo.y + driftAt(photo, window.scrollY) - window.scrollY : box.top;
+    const visibleHeight = window.visualViewport?.height || window.innerHeight || viewport;
+    if (reveal ? top < 0 || top + box.height > visibleHeight : top + box.height <= 0 || top >= visibleHeight) {
+      window.scrollTo({ top: Math.max(0, scrollFor(photo, visibleHeight * .5)), behavior: 'instant' });
       cancelAnimationFrame(frame);
       draw();
     }

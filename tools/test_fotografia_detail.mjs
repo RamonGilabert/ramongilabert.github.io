@@ -63,12 +63,12 @@ assert.equal(context.pointer, null, 'A new photo tap does not begin a gesture on
 // in exactly the same viewport position, including hit testing its background.
 {
   const gallerySource = await fs.readFile(new URL('../public/js/fotografia.js', import.meta.url), 'utf8');
-  const ensure = gallerySource.match(/  function ensurePhotoVisible\(index\) \{[\s\S]*?\n  \}/)[0];
+  const ensure = gallerySource.match(/  function ensurePhotoVisible\([^)]*\) \{[\s\S]*?\n  \}/)[0];
   const prepare = source.match(/  function prepareGallery\(index\) \{[\s\S]*?\n  \}/)?.[0] || '';
   const begin = source.match(/  function beginGesture\([^)]*\) \{[\s\S]*?\n  \}/)[0];
   const scrolls = [];
   const gesture = {
-    closing: false, opening: false, pointer: null, selected: 1, viewport: 844, frame: 0,
+    closing: false, opening: false, pointer: null, selected: 1, origin: { index: 0 }, viewport: 844, frame: 0,
     position: { value: 1, target: 1, velocity: 0 }, zoom: { value: 1, target: 1, velocity: 0 },
     pullX: spring(0), y: spring(0), shade: spring(1), press: spring(1), fade: spring(1),
     window: { scrollY: 200, scrollTo({ top }) { this.scrollY = top; scrolls.push(top); } },
@@ -112,7 +112,7 @@ const pending = new Map();
 const simpleElement = () => ({ classList: { add() {}, remove() {} }, style: { setProperty() {} }, setAttribute() {}, removeAttribute() {} });
 const openingContext = {
   dialog: { open: true, dataset: {}, showModal() { throw new Error('Already open modal must be reused.'); } },
-  closing: true, opening: false, selected: 0, openVersion: 0, frame: 12, reducedMotion: { matches: false },
+  closing: true, opening: false, selected: 0, prepared: -1, openVersion: 0, frame: 12, reducedMotion: { matches: false },
   photographs: Array.from({ length: 3 }, (_, i) => ({ print: { ...simpleElement(),
     getBoundingClientRect: () => ({ left: 24 + i, top: 200 + i * 200, width: 250, height: 180 }) },
     image: { getBoundingClientRect: () => ({ left: 24 + i, top: 200 + i * 200, width: 250, height: 180 }) } })),
@@ -190,8 +190,7 @@ function captionElement() {
   return { style: {}, classList: { add(name) { classes.add(name); },
     remove(name) { classes.delete(name); }, contains(name) { return classes.has(name); } } };
 }
-const captionSources = ['holdReturnedCaption', 'revealReturnedCaption', 'releaseReturnedCaption',
-  'positionReturnedCaption', 'handoff'].map(name => {
+const captionSources = ['holdReturnedCaption', 'revealReturnedCaption', 'releaseReturnedCaption', 'handoff'].map(name => {
   const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
   assert.ok(body, name);
   return body;
@@ -207,24 +206,19 @@ openingContext.origin = { index: 0, rect: { bottom: 488 } };
 openingContext.closing = false;
 openingContext.returning = false;
 openingContext.y.value = 150;
-openingContext.positionReturnedCaption({ centerY: 400, width: 342 }, .95, 0);
 assert.equal(firstCaption.classList.contains('is-detail-caption'), true, 'An unfinished pull keeps its own gallery title hidden.');
 openingContext.closing = openingContext.returning = true;
-openingContext.positionReturnedCaption({ centerY: 400, width: 342 }, .95, 0);
+openingContext.revealReturnedCaption();
 assert.equal(firstCaption.classList.contains('is-detail-caption'), false, 'The committed return starts the fade immediately.');
-const expectedBottom = 400 + 150 + 342 * .75 * .95 / 2;
-assert.equal(488 + Number(firstCaption.style.translate.split(' ')[1].replace('px', '')), expectedBottom,
-  'The title stays below the returning image instead of being clipped by its bottom edge.');
+assert.deepEqual(firstCaption.style, {}, 'The caption stays at its gallery position; no transform follows the photo.');
 openingContext.y.value = 0;
-openingContext.positionReturnedCaption({ centerY: 400, width: 342 }, 1, -40.25);
-assert.equal(firstCaption.style.translate, '0 0px', 'The caption lands in its original place with the photo.');
 
 // The actual async opener cannot cancel or restart the previous CSS fade.
 const replacement = openingContext.openPhoto(1, { keyboard: false });
 pending.get(1)({});
 await replacement;
 assert.equal(firstCaption.classList.contains('is-detail-caption'), false);
-assert.equal(firstCaption.style.translate, '');
+assert.deepEqual(firstCaption.style, {});
 openingContext.holdReturnedCaption(1);
 assert.equal(firstCaption.classList.contains('is-detail-caption'), false);
 openingContext.holdReturnedCaption(0);
@@ -237,11 +231,40 @@ assert.equal(openingContext.returnedCaption, null, 'A queued close cannot restar
 const selectSource = source.match(/  function select\(index\) \{[\s\S]*?\n  \}/)?.[0];
 const tickSource = source.match(/  function tick\(now\) \{[\s\S]*?\n  \}/)?.[0];
 assert.ok(selectSource && tickSource);
+// Carousel selection prepares its grid destination behind the opaque layer,
+// before another finger-down can start to uncover it.
+{
+  const order = [];
+  const selection = {
+    selected: 0, prepared: -1, source: null, status: {}, panels: new Map(), closing: false,
+    dialog: { open: true }, shade: spring(1),
+    photographs: Array.from({ length: 4 }, (_, index) => ({ image: { alt: 'Photo ' + index } })),
+    restoreSource() {}, releaseReturnedCaption() {},
+    prepareGallery(index) { selection.prepared = index; order.push(['grid', index]); },
+    window: { dispatchEvent(event) { order.push(['route', event.detail.index]); } },
+    CustomEvent: class { constructor(type, { detail }) { this.detail = detail; } }
+  };
+  vm.createContext(selection);
+  vm.runInContext(selectSource, selection);
+  selection.select(1); selection.select(2); selection.select(3);
+  assert.deepEqual(order, [['grid', 1], ['route', 1], ['grid', 2], ['route', 2], ['grid', 3], ['route', 3]],
+    'Every new carousel photo gets its own destination before a dismissal can begin.');
+  selection.select(3);
+  assert.equal(order.length, 6, 'An unchanged selection cannot keep moving the gallery.');
+  selection.shade.value = .4;
+  selection.select(2);
+  assert.deepEqual(order.at(-1), ['route', 2]);
+  assert.equal(order.length, 7, 'Do not reposition the page through a partly transparent backdrop.');
+  selection.shade.value = 1;
+  selection.select(2);
+  assert.deepEqual(order.at(-1), ['grid', 2], 'An unchanged selection is prepared as soon as the opening cover becomes opaque.');
+  assert.equal(order.length, 8);
+}
 const captionContext = {
   photographs: Array.from({ length: 2 }, (_, i) => ({ print: { style: {} }, image: { alt: 'Photo ' + i },
     caption: captionElement(), ratio: .75 })),
   panels: new Map([0, 1].map(i => [i, { image: { complete: true, naturalWidth: 300 } }])),
-  selected: -1, source: null, status: {}, dialog: { open: true, close() { captionContext.closed = true; } },
+  selected: -1, prepared: -1, source: null, status: {}, dialog: { open: true, close() { captionContext.closed = true; } },
   openingEffect: 'page', closing: false, returning: true, exposureIndex: 1, returnedCaption: null,
   position: spring(1), zoom: spring(.04), pullX: spring(0), y: spring(1), shade: spring(.2), fade: spring(1),
   ink: spring(0), caption: spring(0), press: spring(1), described: 1, states: [],
@@ -251,7 +274,7 @@ const captionContext = {
   clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
   restoreSource() { if (captionContext.source) captionContext.source.style.visibility = ''; captionContext.source = null; },
   origin: { index: 1, rect: { bottom: 488 } },
-  render() { captionContext.positionReturnedCaption({ centerY: 400, width: 342 }, 1, 0); },
+  render() {},
   releaseOpening() {}, restoreReturn() {},
   finishClose() { captionContext.handoff(); captionContext.finished = true; },
   restoreFocus() { throw new Error('Settling must not refocus a gallery that is already scrolling.'); },
@@ -266,6 +289,7 @@ captionContext.selectPhoto(1);
 assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail-caption'), true);
 assert.equal(captionContext.photographs[0].print.style.visibility, '');
 captionContext.closing = true;
+captionContext.revealReturnedCaption();
 captionContext.step(16);
 assert.equal(captionContext.photographs[1].caption.classList.contains('is-detail-caption'), false,
   'The title is already returning while the photo and backdrop are settling.');
@@ -447,7 +471,7 @@ for (const height of [667, 844, 1194]) {
     photographs: Array.from({ length: 10 }, () => ({ ratio: .75 })),
     position: spring(4), zoom: spring(1), pullX: spring(0), y: spring(0), shade: spring(1), press: spring(1), fade: spring(1),
     ink: spring(1), caption: spring(1),
-    pointer: null, selected: 4, closing: false, returning: false, dismissed: false,
+    pointer: null, selected: 4, origin: { index: 4 }, closing: false, returning: false, dismissed: false,
     coverStarted: -1, stride: 414, height: 844,
     dialog: { open: true, style: { top: '1000px' } },
     window: { scrollY: 1000, visualViewport: { scale: 1 } },
@@ -666,7 +690,9 @@ returnContext.restoreReturn();
     performance: { now: () => 100 }, retargetReturn,
     settings: { red: false, effect: 'page' }, decoded: new Map(),
     wheelSwipe: { reset() {} }, trackpad: { lock() {} },
-    stopScroll() {}, releaseOpening() {}, releaseDialog() {}, holdReturnedCaption() {},
+    stopScroll() {}, releaseOpening() {}, releaseDialog() {},
+    holdReturnedCaption() { returnContext.captionHidden = true; },
+    revealReturnedCaption() { returnContext.captionHidden = false; },
     restoreSource() { if (returnContext.source) returnContext.source.style.opacity = ''; returnContext.source = null; },
     prepareGallery() { return { left: 90, right: 340, top: 450, bottom: 637.5, width: 250, height: 187.5 }; }
   });
@@ -690,6 +716,7 @@ returnContext.restoreReturn();
     const before = returnBounds();
     const horizontalVelocity = returnContext.pullX.velocity - returnContext.position.velocity * returnContext.stride;
     returnContext.dismiss();
+    assert.equal(returnContext.captionHidden, false, 'The committed dismissal starts the stationary caption fade.');
     returnContext.render(100);
     const after = returnBounds();
     for (const key of ['left', 'bottom', 'width']) assert.ok(Math.abs(after[key] - before[key]) < 1e-9,
