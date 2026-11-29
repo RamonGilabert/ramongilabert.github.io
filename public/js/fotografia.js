@@ -1,11 +1,11 @@
 // Fotografia — a thirteen-column room and a shortest-column contact sheet.
 // Native scrolling. No animation dependencies. All geometry is cached on layout.
-import { settle, transitionPlans, parallaxGap } from './fotografia-motion.js?v=45';
-import { createDetail } from './fotografia-detail.js?v=47';
+import { settle, transitionPlans, parallaxGap } from './fotografia-motion.js?v=49';
+import { createDetail } from './fotografia-detail.js?v=49';
 import { develop } from './photographic.js?v=47';
 import { settings, developText, arrive } from './site.js?v=47';
 import { connectPhotoLinks } from './fotografia-links.js?v=45';
-import { followingTop } from './fotografia-layout.js?v=45';
+import { followingTop, parallaxRange } from './fotografia-layout.js?v=49';
 
 (function() {
   'use strict';
@@ -25,6 +25,7 @@ import { followingTop } from './fotografia-layout.js?v=45';
   const homeReturn = document.querySelector('.home-return');
   let introductionMeasure = '';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const scrollTimeline = CSS.supports('animation-timeline: scroll(root block)') && CSS.supports('animation-range: 0px 1px');
   const photographs = [];
   const detail = createDetail(photographs, reducedMotion, stopAnimations, ensurePhotoVisible);
   const places = [];
@@ -245,7 +246,7 @@ import { followingTop } from './fotografia-layout.js?v=45';
       photo.span = span;
       photo.width = grid ? (roomWidth - gap * (count - 1)) / count : unit * span + gap * (span - 1);
       photo.speed = grid || list || reducedMotion.matches ? 0 : mobile ?
-        .22 : columnSpeeds[Math.min(3, Math.floor(column / 3))];
+        (scrollTimeline ? .22 : 0) : columnSpeeds[Math.min(3, Math.floor(column / 3))];
       photo.element.style.width = photo.width + 'px';
       photo.image.sizes = Math.ceil(photo.width) + 'px';
     });
@@ -296,6 +297,16 @@ import { followingTop } from './fotografia-layout.js?v=45';
     photographs.forEach(function(photo) {
       photo.drift = driftAt(photo, window.scrollY);
       paint(photo);
+      photo.nativeParallax = mobile && scrollTimeline && photo.speed > 0;
+      if (photo.nativeParallax) {
+        const range = parallaxRange(photo, roomTop, viewport);
+        photo.element.style.setProperty('--photo-x', photo.x + 'px');
+        photo.element.style.setProperty('--photo-y', photo.y + 'px');
+        photo.element.style.setProperty('--photo-drift', photo.range + 'px');
+        photo.element.style.setProperty('--scroll-start', range.start + 'px');
+        photo.element.style.setProperty('--scroll-end', range.end + 'px');
+      }
+      photo.element.classList.toggle('scroll-parallax', photo.nativeParallax);
     });
     const bottom = photographs.reduce((max, photo) => Math.max(max, photo.y + photo.height + photo.range), 0);
     room.style.height = Math.ceil(bottom) + 'px';
@@ -333,7 +344,7 @@ import { followingTop } from './fotografia-layout.js?v=45';
       // Distant prints stay clamped, so only nearby transforms get written.
       if (drift === photo.drift) return;
       photo.drift = drift;
-      paint(photo);
+      if (!photo.nativeParallax) paint(photo);
     });
 
     let current = 0;
@@ -567,6 +578,13 @@ import { followingTop } from './fotografia-layout.js?v=45';
       cancelAnimationFrame(frame);
       draw();
     }
+    if (photo.nativeParallax) {
+      // Scroll timelines update on the next rendering step. After scrollTo(),
+      // use the same cached geometry now rather than a stale animated DOM rect.
+      const top = roomTop + photo.y + driftAt(photo, window.scrollY) - window.scrollY;
+      return { top, bottom: top + box.height, left: box.left, right: box.right,
+        width: box.width, height: box.height };
+    }
     return photo.image.getBoundingClientRect();
   }
 
@@ -578,7 +596,9 @@ import { followingTop } from './fotografia-layout.js?v=45';
   window.addEventListener('wheel', interruptMotion, { passive: true });
   window.addEventListener('touchstart', interruptMotion, { passive: true });
   window.addEventListener('resize', function() {
-    if (viewport !== window.innerHeight) { stopAnimations(); layout(); }
+    // Mobile browser bars change height during a swipe. Keep the gallery's
+    // geometry stable; the ResizeObserver still handles width/orientation changes.
+    if (window.innerWidth > 700 && viewport !== window.innerHeight) { stopAnimations(); layout(); }
   }, { passive: true });
   reducedMotion.addEventListener('change', function() { stopAnimations(); layout(); });
   document.addEventListener('keydown', function(event) {

@@ -121,6 +121,19 @@ export function parallaxGap(first, second, gap) {
   return (gap + speed * (first.height + second.height) * .5) / (1 - speed);
 }
 
+// Keep the gallery covered during a small pull, then reveal it progressively.
+export function dismissalOpacity(distance, viewport) {
+  const progress = Math.max(0, Math.min(1, (distance / viewport - .08) / .62));
+  return 1 - progress * progress * (3 - 2 * progress);
+}
+
+// Scale and vertical offset share one settling pace on the way back. Independent
+// velocities made the print bend away from its thumbnail before returning.
+export function retargetReturn(zoom, y) {
+  zoom.target = y.target = 0;
+  y.velocity = zoom.value > .001 ? y.value * zoom.velocity / zoom.value : 0;
+}
+
 export function transitionPlans(before, after, viewport) {
   const visible = rect => rect.bottom > -80 && rect.top < viewport + 80;
   const plans = before.map(function(first, index) {

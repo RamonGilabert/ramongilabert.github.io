@@ -15,7 +15,7 @@
   --quiet: #6d6d69;
   --edge: clamp(24px, 4.6vw, 88px);
   --gutter: clamp(12px, 1.45vw, 28px);
-  --title-size: 20px;
+  --title-size: clamp(1rem, calc(.75rem + .625vw), 1.25rem);
   --page-top: 112px;
   --content-right: var(--edge);
 }
@@ -41,6 +41,15 @@ button { color: inherit; font: inherit; }
 a, button { -webkit-tap-highlight-color: transparent; }
 button { border: 0; border-radius: 0; background: none; cursor: pointer; }
 button:focus-visible, a:focus-visible { outline: 1px solid currentColor; outline-offset: 6px; }
+
+/* One text layout for the homepage, gallery introduction, and not-found page. */
+.page-layout { display: flow-root; column-gap: var(--gutter); margin: 0 var(--content-right) 0 var(--edge); }
+.text-lockup {
+  width: min(620px, calc((100% - 12 * var(--gutter)) / 13 * 8 + 7 * var(--gutter)));
+  margin: var(--page-top) 0 0 calc((100% + var(--gutter)) / 13);
+  font-size: var(--title-size);
+  line-height: 1.35;
+}
 
 .grid-guides {
   display: none;
@@ -76,7 +85,8 @@ html { background: var(--paper); }
 .is-entering body { opacity: 0; pointer-events: none; }
 .is-leaving body { pointer-events: none; }
 @media (max-width: 700px) {
-  :root { --edge: 24px; --gutter: 12px; --title-size: 18px; --page-top: 92px; --content-right: 40px; }
+  :root { --edge: 24px; --gutter: 12px; --title-size: 18px; --page-top: 72px; --content-right: 40px; }
+  .text-lockup { width: calc(100% - (100% + var(--gutter)) / 13); }
 }
 @media (max-width: 360px) { :root { --title-size: 16px; } }
 @media (prefers-reduced-motion: reduce) {

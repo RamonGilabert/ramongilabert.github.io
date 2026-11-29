@@ -8,7 +8,7 @@ const page = document.querySelector('.home-page');
 const guides = document.querySelector('.grid-guides');
 function alignGuides() {
   const box = page.getBoundingClientRect();
-  const gap = Number(getComputedStyle(page).columnGap.replace('px', ''));
+  const gap = parseFloat(getComputedStyle(page).columnGap);
   const column = (box.width - gap * 12) / 13;
   guides.style.left = box.left + 'px';
   guides.style.width = box.width + 'px';

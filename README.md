@@ -32,6 +32,7 @@ Keep the Terminal window open while reviewing; press Control-C to stop.
 
 ```sh
 node tools/test_fotografia_motion.mjs
+node tools/test_fotografia_detail.mjs
 node tools/test_fotografia_layout.mjs
 node tools/test_fotografia_links.mjs
 node tools/test_page_transitions.mjs

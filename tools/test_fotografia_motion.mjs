@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { advanceSpring, swipeTarget, parallaxGap, createWheelSwipe, createDismissGesture, developmentAt, closingTintAt } from '../public/js/fotografia-motion.js';
+import { advanceSpring, swipeTarget, parallaxGap, createWheelSwipe, createDismissGesture, developmentAt, closingTintAt, dismissalOpacity, retargetReturn } from '../public/js/fotografia-motion.js';
 
 const spring = (value, target, velocity = 0) => ({ value, target, velocity });
 function simulate(state, frames, seconds = 1) {
@@ -147,6 +147,35 @@ for (const a of [100, 300, 900]) for (const b of [100, 500, 1000]) {
   const gap = parallaxGap({ height: a, speed }, { height: b, speed }, 28);
   assert.ok(Math.abs(gap * (1 - speed) - speed * (a + b) / 2 - 28) < 1e-9);
 }
+// A small pull keeps the gallery covered; the reveal increases smoothly.
+for (const height of [568, 844, 1100]) {
+  assert.equal(dismissalOpacity(0, height), 1);
+  assert.equal(dismissalOpacity(height * .08, height), 1);
+  assert.ok(dismissalOpacity(height * .18, height) > .93);
+  assert.equal(dismissalOpacity(height * .7, height), 0);
+  let previous = 1;
+  for (let pull = 0; pull <= height; pull++) {
+    const opacity = dismissalOpacity(pull, height);
+    assert.ok(opacity <= previous && opacity >= 0);
+    previous = opacity;
+  }
+}
+
+// Returning from a pull follows a straight center path, even during opening.
+for (const opening of [.3, .75, 1]) for (const velocity of [-.5, 0, 2]) {
+  const zoom = { value: opening, target: 1, velocity };
+  const y = { value: 180, target: 240, velocity: 1800 };
+  const start = { zoom: zoom.value, y: y.value };
+  retargetReturn(zoom, y);
+  assert.equal(zoom.value, start.zoom, 'Retargeting does not reset the visible size.');
+  assert.equal(y.value, start.y, 'Retargeting does not reset the visible position.');
+  for (let i = 0; i < 100; i++) {
+    advanceSpring(zoom, 1 / 120, 15);
+    advanceSpring(y, 1 / 120, 15);
+    if (zoom.value > .001) assert.ok(Math.abs(y.value - start.y * zoom.value / start.zoom) < 1e-7);
+  }
+}
+
 // Small vertical deltas accumulate before fixing the pull direction.
 const dismiss = createDismissGesture();
 assert.equal(dismiss.idle, 180);

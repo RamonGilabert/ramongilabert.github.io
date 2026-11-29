@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { followingTop } from '../public/js/fotografia-layout.js';
+import { followingTop, parallaxRange } from '../public/js/fotografia-layout.js';
 
 // Every pair keeps its visible gap throughout scrolling, across tall and short
 // windows. Equal speeds must give exactly the requested spacing at every point.
@@ -20,4 +20,19 @@ for (const viewport of [568, 720, 1260, 1800]) {
 }
 const equal = { y: 0, height: 350, speed: .22 };
 assert.ok(Math.abs(followingTop(equal, equal, 52, 568) - followingTop(equal, equal, 52, 1800)) < 1e-8);
-console.log('Layout checks passed: visible separation across speeds, heights, and viewport aspect ratios.');
+
+// Native scroll timelines must reproduce the old drift, including both clamps.
+for (const viewport of [568, 844, 1100]) for (const height of [160, 500, 1400]) {
+  const photo = { y: 1200, height, speed: .22 };
+  photo.range = ((viewport + height) / 2 + 200) * photo.speed / (1 - photo.speed);
+  const roomTop = 340;
+  const { start, end } = parallaxRange(photo, roomTop, viewport);
+  for (let scroll = 0; scroll < 4000; scroll += 31) {
+    const progress = Math.max(0, Math.min(1, (scroll - start) / (end - start)));
+    const native = -photo.range + 2 * photo.range * progress;
+    const original = Math.max(-photo.range, Math.min(photo.range,
+      (scroll + viewport / 2 - roomTop - photo.y - height / 2) * photo.speed));
+    assert.ok(Math.abs(native - original) < 1e-8);
+  }
+}
+console.log('Layout checks passed: visible separation and equivalent native parallax.');

@@ -1,11 +1,7 @@
-main { margin: 0 var(--edge); padding-bottom: 72px; }
+main { padding-bottom: 72px; }
 .introduction {
   position: relative;
   z-index: 1;
-  width: min(620px, calc((100% - 12 * var(--gutter)) / 13 * 8 + 7 * var(--gutter)));
-  margin: var(--page-top) 0 0 calc((100% + var(--gutter)) / 13);
-  font-size: clamp(1rem, calc(.75rem + .625vw), 1.25rem);
-  line-height: 1.35;
   text-wrap: balance;
 }
 .photographs { position: relative; margin-top: 55px; outline: none; }
@@ -25,6 +21,15 @@ main { margin: 0 var(--edge); padding-bottom: 72px; }
   left: 0;
   margin: 0;
   transform-origin: 0 0;
+}
+.scroll-parallax {
+  animation: photograph-parallax linear both;
+  animation-timeline: scroll(root block);
+  animation-range: var(--scroll-start) var(--scroll-end);
+}
+@keyframes photograph-parallax {
+  from { transform: translate3d(var(--photo-x), calc(var(--photo-y) - var(--photo-drift)), 0); }
+  to { transform: translate3d(var(--photo-x), calc(var(--photo-y) + var(--photo-drift)), 0); }
 }
 .print {
   position: relative;
@@ -217,15 +222,13 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
 .skip:focus { position: fixed; top: 12px; left: 12px; z-index: 10; padding: 12px; background: var(--paper); }
 
 @media (max-width: 700px) {
-  main { margin-right: 40px; }
-  .introduction { width: calc(100% - (100% + var(--gutter)) / 13); }
   .photographs { margin-top: 64px; }
   .is-grid .introduction { margin-top: calc(var(--page-top) + 24px); }
   .is-grid .photographs { margin-top: 80px; }
   .locations { display: none; }
   figcaption { padding-top: 8px; gap: 4px; font-size: 14px; }
   .detail-info, .detail-close { font-size: 14px; }
-  .detail-info { min-height: 84px; }
+  .detail-info { min-height: 0; bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px)); }
 }
 
 @media (hover: none) {

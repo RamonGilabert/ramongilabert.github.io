@@ -1,4 +1,4 @@
-import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, closingTintAt } from './fotografia-motion.js?v=45';
+import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, closingTintAt, dismissalOpacity, retargetReturn } from './fotografia-motion.js?v=49';
 import { createExposure } from './photographic.js?v=47';
 import { settings } from './site.js?v=47';
 import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=1';
@@ -56,7 +56,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function frequency(state) {
-    return state === position ? 16 : state === fade ? 20 : state === zoom ? 15 :
+    return state === position ? 16 : state === fade ? 20 : state === zoom || state === y && closing && returning ? 15 :
       state === shade && closing ? 8 :
       state === ink || state === caption ? (state.target ? 12 : 30) : 22;
   }
@@ -412,9 +412,9 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     wake();
   }
 
-  function resumeClosing() {
+  function resumeClosing(freshInput = false) {
     if (!closing) return true;
-    if (!closeCanInterrupt) return false;
+    if (!closeCanInterrupt && !freshInput) return false;
     const now = performance.now();
     const progress = exposureProgress(now);
     exposureRed *= closingTintAt(frozenProgress, progress, now - closingStarted);
@@ -472,7 +472,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       restoreSource();
       opener = source = photographs[index].print;
       source.style.visibility = 'hidden';
-      zoom.target = y.target = 0;
+      retargetReturn(zoom, y);
       press.target = fade.target = 1;
     } else {
       restoreSource();
@@ -515,8 +515,9 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     } else if (pointer.axis === 'y') {
       y.value = Math.max(0, pointer.offset + dy);
       y.velocity = y.velocity * .4 + (pointY - pointer.lastY) / seconds * .6;
-      shade.value = clamp(pointer.shade - (y.value - pointer.offset) / (height * .8), 0, 1);
-      shade.velocity = -y.velocity / (height * .8);
+      const previousShade = shade.value;
+      shade.value = pointer.shade * dismissalOpacity(y.value - pointer.offset, height);
+      shade.velocity = (shade.value - previousShade) / seconds;
     }
     pointer.lastX = x; pointer.lastY = pointY; pointer.time = time;
     wake();
@@ -542,7 +543,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       }
       y.target = 0;
     }
-    for (const state of [y, shade]) {
+    for (const state of closing && returning ? [shade] : [y, shade]) {
       const limit = frequency(state) * Math.abs(state.target - state.value);
       state.velocity = clamp(state.velocity, -limit, limit);
     }
@@ -550,7 +551,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   stage.addEventListener('pointerdown', function(event) {
-    if (event.target.closest('.detail-ui') || !event.isPrimary || event.button !== 0 || !dialog.open || closing && !resumeClosing()) return;
+    if (event.target.closest('.detail-ui') || !event.isPrimary || event.button !== 0 || !dialog.open || closing && !resumeClosing(true)) return;
     if (pointer) endGesture(event.timeStamp, true);
     settleWheel();
     trackpad.reset();

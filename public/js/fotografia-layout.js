@@ -8,3 +8,10 @@ export function followingTop(first, second, gap, viewport) {
   }
   return Math.max(at(0), at(viewport));
 }
+
+// Match the existing clamped drift exactly, using a browser-owned scroll timeline.
+export function parallaxRange(photo, roomTop, viewport) {
+  const center = roomTop + photo.y + (photo.height - viewport) / 2;
+  const travel = photo.range / photo.speed;
+  return { start: center - travel, end: center + travel };
+}

@@ -39,6 +39,28 @@ for (const speed of [0, .06, .16, .22, .32]) {
   assert.equal(scrolls.length, 1, 'Partly visible photos also retain scroll.');
 }
 
+// A compositor-driven transform can still report its pre-scroll position in
+// the same task. Closing must target the new thumbnail position immediately.
+{
+  const roomTop = 350, viewport = 844;
+  const photo = { y: 2400, height: 260, width: 300, speed: .22, range: 300, nativeParallax: true };
+  const stale = { top: 2450, bottom: 2650, left: 24, right: 324, width: 300, height: 200 };
+  photo.image = { getBoundingClientRect: () => stale };
+  const window = { scrollY: 0, scrollTo({ top }) { this.scrollY = top; } };
+  const context = { photographs: [photo], viewport, roomTop, window, frame: 0,
+    scrollFor: (p, center) => roomTop + p.y + p.height / 2 - (center - viewport / 2 * p.speed) / (1 - p.speed),
+    driftAt: (p, scroll) => Math.max(-p.range, Math.min(p.range, (scroll + viewport / 2 - roomTop - p.y - p.height / 2) * p.speed)),
+    cancelAnimationFrame() {}, draw() {} };
+  vm.createContext(context);
+  vm.runInContext(ensureSource + '\nthis.ensure = ensurePhotoVisible;', context);
+  const destination = context.ensure(0);
+  assert.equal(destination.top, (viewport - photo.height) / 2);
+  assert.equal(destination.bottom, destination.top + stale.height);
+  assert.equal(destination.left, 24);
+  assert.equal(destination.width, 300);
+  assert.notEqual(destination.top, stale.top);
+}
+
 function setup(path = '/fotografia/', { withHome = false, state = null, scroll = 240, storage = new Map(), storageBlocked = false } = {}) {
   const window = new EventTarget();
   window.scrollX = 0;
