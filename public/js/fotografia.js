@@ -1,6 +1,6 @@
 // Fotografia — a thirteen-column room and a shortest-column contact sheet.
 // Native scrolling. No animation dependencies. All geometry is cached on layout.
-import { connectPhotoSharing } from './fotografia-sharing.js?v=88';
+import { connectPhotoSharing } from './fotografia-sharing.js?v=89';
 import { settle, transitionPlans } from './fotografia-motion.js?v=49';
 import { createDetail } from './fotografia-detail.js?v=87';
 import { connectPhotoInput } from './fotografia-input.js?v=79';

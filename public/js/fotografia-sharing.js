@@ -4,7 +4,7 @@ export function connectPhotoSharing(photographs, initial = -1) {
   function update(index) {
     const photo = photographs[index];
     const title = photo ? (photo.location || 'Fotografia') + ' — Ramon Gilabert' : 'Fotografia — Ramon Gilabert';
-    const description = photo ? photo.image.alt || photo.location || 'Fotografia' : 'Time, held still. Photographs from travels and experiments.';
+    const description = photo ? photo.image.alt || photo.location || 'Fotografia' : 'Freezing time. Photographs from travels and experiences.';
     const url = origin + '/fotografia/' + (photo ? photo.number : '');
     const image = origin + '/fotografia/share/' + (photo ? encodeURIComponent(photo.id) : 'gallery') + '.jpg';
     const alt = photo ? description : 'Two photographs from Japan arranged in the Fotografia gallery grid.';
