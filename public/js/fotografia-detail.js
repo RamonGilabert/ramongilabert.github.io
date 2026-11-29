@@ -62,7 +62,8 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   function frequency(state) {
     const geometry = state === zoom || state === y || state === pullX;
-    if (closing && (state === shade || returning && geometry)) return 16;
+    if (closing && state === shade) return 16;
+    if (closing && returning && geometry) return touchInput.matches ? 15 : 16;
     // Keep the photo and its cover at one relaxed pace on touch screens.
     if (touchInput.matches && (geometry || state === shade)) return 20;
     return state === press ? 38 : state === position ? 16 : state === fade ? 20 : state === zoom ? 26 : state === y || state === pullX ? 18 :
@@ -372,10 +373,12 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     const pulling = closing && returning || pointer?.axis === 'y' || pullX.value !== 0 && !browsing;
     const progress = exposureProgress(now);
     const red = settings.red ? exposureRed * (closing ? closingTintAt(frozenProgress, progress, now - closingStarted) : 1) : 0;
+    const pullExtent = touchInput.matches ? Math.max(width, height) : height;
+    const pullScale = 1 - (touchInput.matches ? .42 : .24) * clamp(y.value / pullExtent, 0, 1);
     for (let index = first; index <= last; index++) {
       const panel = panelAt(index);
       const travel = index === origin.index ? 1 - zoom.value : 0;
-      const scale = (1 + (origin.rect.width / panel.width - 1) * travel) * press.value * (1 - (touchInput.matches ? .42 : .24) * clamp(y.value / height, 0, 1));
+      const scale = (1 + (origin.rect.width / panel.width - 1) * travel) * press.value * pullScale;
       const dx = (origin.rect.left + origin.rect.width * .5 - width * .5) * travel;
       const dy = (origin.rect.top + origin.rect.height * .5 - panel.centerY) * travel;
       const offset = returnPanel?.panel === panel ? (index - position.value) * stride : 0;
@@ -412,12 +415,13 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     previousTime = now;
     let moving = false;
     const developed = position.target !== exposureIndex || (openingEffect === 'detail' ? exposureProgress(now) > .72 : zoom.value > .94);
-    const arrived = !pointer && !wheelDragging && Number.isInteger(position.target) && Math.abs(position.value - position.target) < .06;
+    const arrived = (!pointer || !pointer.axis) && !wheelDragging && Number.isInteger(position.target) && Math.abs(position.value - position.target) < .06;
     if (!closing && Number.isInteger(position.target) && described !== position.target && caption.value < .01) {
       reset(caption, 0);
       describe(position.target);
     }
-    ink.target = !closing && developed ? clamp(1 - y.value / (height * .22), 0, 1) : 0;
+    const pullExtent = touchInput.matches ? Math.max(width, height) : height;
+    ink.target = !closing && developed ? clamp(1 - y.value / (pullExtent * .22), 0, 1) : 0;
     caption.target = arrived && described === position.target ? ink.target : 0;
     if (coverStarted >= 0) {
       const t = clamp((now - coverStarted) / 500, 0, 1);
@@ -688,7 +692,11 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       y.value = Math.max(0, pointer.offset + dy);
       y.velocity = velocity.y;
       const previousShade = shade.value;
-      shade.value = pointer.shade * dismissalOpacity(y.value - pointer.offset, height);
+      // Use the same physical pull distance in portrait and landscape.
+      // The short landscape height must not amplify the gallery reveal.
+      // These measured dimensions stay fixed through browser-toolbar motion.
+      const extent = touchInput.matches ? Math.max(width, height) : height;
+      shade.value = pointer.shade * dismissalOpacity(y.value - pointer.offset, extent);
       shade.velocity = (shade.value - previousShade) / seconds;
     }
     pointer.lastX = x; pointer.lastY = pointY; pointer.time = time;
@@ -705,7 +713,8 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (time - lastMove > 100 || cancelled) position.velocity = pullX.velocity = y.velocity = shade.velocity = 0;
     press.target = zoom.target = shade.target = 1;
     const backgroundTap = !gesture.axis && gesture.background;
-    const pulledDown = gesture.axis === 'y' && shouldDismissPull(y.value, y.velocity, height);
+    const pulledDown = gesture.axis === 'y' && shouldDismissPull(y.value, y.velocity,
+      touchInput.matches ? Math.max(width, height) : height);
     if (!cancelled && (backgroundTap || pulledDown)) {
       dismiss(!backgroundTap);
     } else {

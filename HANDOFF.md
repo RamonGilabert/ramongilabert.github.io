@@ -148,4 +148,6 @@ Ramon explicitly authorized automatic publication of all future changes to this 
 
 The controller regression includes real diagonal releases at 30/60/120 Hz. Physical iPhone feel still requires the user's on-device review; do not equate these checks with a physical-device test.
 
-The later opening adjustment synchronizes photo and backdrop at20/s with .81 damping. Preserve the separate dismissal curve: full cover through8% of viewport pull, then the original .62 span. The earlier coarse-pointer reveal was rejected on iPad; do not reintroduce it when tuning image weight.
+The later opening adjustment synchronizes photo and backdrop at 20/s with .81 damping. Preserve the separate dismissal curve: full cover through 8% of viewport pull, then the original .62 span. The earlier coarse-pointer reveal was rejected on iPad; do not reintroduce it when tuning image weight.
+
+Touch pull opacity, shrink, text fade and dismissal threshold normalize distance against the measured long viewport dimension (max(width, height)), so rotating the same screen cannot amplify the same physical movement. Preserve opacity velocity on release and the existing closing backdrop spring; do not add a timed delay. The mobile return uses 15/s with .88 damping for a slightly fuller arc. A stationary press keeps detail text visible; only an established gesture axis starts its fade. Opening remains 20/.81.

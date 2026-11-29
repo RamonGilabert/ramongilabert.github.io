@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import { advanceSpring, dismissalOpacity } from '../public/js/fotografia-motion.js';
+import { advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull, swipeTarget } from '../public/js/fotografia-motion.js';
 
 const source = await fs.readFile(new URL('../public/js/fotografia-detail.js', import.meta.url), 'utf8');
 function extract(name) {
@@ -18,7 +18,7 @@ function returning({ x = 80, y = 150, vx = 600, vy = 1000, reduced = false } = {
     position: spring(2), zoom: spring(1, 0, 0), pullX: spring(x, vx, 0), y: spring(y, vy, 0),
     shade: spring(.8, 0, 0), press: spring(1), fade: spring(1), ink: spring(1), caption: spring(1),
     closing: true, returning: true, closingStarted: 0,
-    previousTime: 0, frame: 0, height: 844, pointer: null, wheelDragging: false, nativeScroll: false,
+    previousTime: 0, frame: 0, width: 390, height: 844, pointer: null, wheelDragging: false, nativeScroll: false,
     touchInput: { matches: true }, reducedMotion: { matches: reduced },
     openingEffect: 'page', exposureIndex: 2, described: 2, coverStarted: -1, revealStarted: -1,
     clamp, advanceSpring, requestAnimationFrame() { return 1; },
@@ -47,7 +47,7 @@ for (const fps of [30, 60, 120]) {
       samples.push({ seconds, y: context.y.value, x: context.pullX.value });
       assert.ok(context.shade.value >= 0 && context.shade.value <= 1, 'Backdrop opacity stays valid during rebound.');
       if (frame === Math.round(fps * .3)) {
-        assert.ok(Math.abs(context.y.value) < 8, 'The photo approaches its landing gently within 300 ms after a realistic flick.');
+        assert.ok(Math.abs(context.y.value) < 12, 'The photo approaches its landing gently within 300 ms after a realistic flick.');
         assert.ok(Math.abs(context.pullX.value) < 3, 'Diagonal drift lands with the vertical return.');
       }
       if (frame === Math.round(fps * .4)) {
@@ -63,10 +63,156 @@ for (const fps of [30, 60, 120]) {
     assert.equal(context.pullX.value, 0);
     assert.equal(context.zoom.value, 0);
     assert.equal(context.dialog.open, false);
-    assert.ok(context.firstTitleAt >= 220 && context.firstTitleAt <= 260,
+    assert.ok(context.firstTitleAt >= 220 && context.firstTitleAt <= 280,
       'Following titles remain hidden through release and enter during the final glide.');
     // Every sample must be finite, including the overshoot frames.
     assert.ok(samples.every(sample => Number.isFinite(sample.y) && Number.isFinite(sample.x)));
+  }
+}
+
+// The same physical pull must uncover the same amount of gallery in either
+// orientation. Exercise actual pointer handlers and renderer, including scale.
+function pulled(width, height, distance, timeFactor = 1) {
+  const context = returning({ x: 0, y: 0, vx: 0, vy: 0 });
+  Object.assign(context, { width, height, stride: width + 24,
+    closing: false, returning: false, sampleVelocity, dismissalOpacity,
+    wake() {}, stopScroll() {}, select() {}, exposureProgress() { return 1; },
+    settings: { red: false }, returnPanel: null, returnedCaption: null,
+    stage: {}, backdrop: { style: {} }, track: { style: {} },
+    close: { style: {} }, info: { style: {} }, decoded: new Map() });
+  context.dialog.style = {};
+  context.zoom.value = context.zoom.target = context.shade.value = context.shade.target = 1;
+  context.photographs = Array.from({ length: 5 }, () => ({ ratio: .75 }));
+  context.panels = new Map(Array.from({ length: 5 }, (_, index) => [index, {
+    width: 300, centerY: height / 2, print: { style: {} },
+    element: { style: {}, setAttribute() {} }, image: { style: {} }
+  }]));
+  context.panelAt = index => context.panels.get(index);
+  context.origin = { index: 2, rect: { left: width / 2 - 150, top: height / 2 - 112.5,
+    bottom: height / 2 + 112.5, width: 300, height: 225 } };
+  vm.runInContext(['beginGesture', 'moveGesture', 'positionReturnedCaption', 'render'].map(extract).join('\n'), context);
+  context.beginGesture(100, 100, 0, 1, 'touch', 2);
+  for (const [dx, fraction, time] of [[10, .2, 20], [20, .6, 50], [30, 1, 80]]) {
+    context.moveGesture(100 + dx, 100 + distance * fraction, time * timeFactor);
+  }
+  context.render(80 * timeFactor);
+  context.renderedScale = () => Number(context.panels.get(2).print.style.transform.match(/scale\(([^)]+)\)/)[1]);
+  return context;
+}
+for (const [short, long] of [[834, 1194], [1024, 1366], [390, 844]]) {
+  for (const distance of [150, 200, 300]) {
+    const portrait = pulled(short, long, distance), landscape = pulled(long, short, distance);
+    for (const name of ['shade', 'y', 'pullX']) {
+      assert.equal(portrait[name].value, landscape[name].value,
+        name + ' follows physical distance rather than the short landscape height.');
+      assert.equal(portrait[name].velocity, landscape[name].velocity,
+        name + ' retains identical release velocity after rotating.');
+    }
+    portrait.tick(96); landscape.tick(96);
+    assert.equal(portrait.ink.target, landscape.ink.target, 'Lightbox UI fades by the same physical distance in either orientation.');
+    assert.equal(portrait.renderedScale(), landscape.renderedScale(),
+      'Actual rendered shrink has the same distance basis as backdrop opacity.');
+    for (const factor of [.5, 2]) {
+      const anotherSpeed = pulled(long, short, distance, factor);
+      assert.equal(anotherSpeed.shade.value, landscape.shade.value,
+        'Moving faster or slower to the same distance never changes gallery visibility.');
+      assert.equal(anotherSpeed.renderedScale(), landscape.renderedScale());
+    }
+    const held = landscape.shade.value;
+    for (let time = 96; time <= 496; time += 16) landscape.tick(time);
+    assert.equal(landscape.shade.value, held,
+      'Holding a pull at a fixed distance cannot start a timed gallery reveal.');
+    for (const fps of [30, 60, 120]) {
+      const pair = [pulled(short, long, distance), pulled(long, short, distance)];
+      for (const context of pair) {
+        context.pointer = null;
+        context.closing = context.returning = true;
+        context.closingStarted = context.previousTime = 80;
+        context.zoom.target = context.y.target = context.pullX.target = context.shade.target = 0;
+        const limit = context.frequency(context.shade) * context.shade.value;
+        context.shade.velocity = clamp(context.shade.velocity, -limit, limit);
+      }
+      const releaseCover = pair[0].shade.value;
+      for (let frame = 1; frame <= fps; frame++) {
+        for (const context of pair) if (!context.finished) context.tick(80 + frame * 1000 / fps);
+        assert.equal(pair[0].shade.value, pair[1].shade.value,
+          'Inherited cover and its committed return remain identical after rotation.');
+        assert.equal(pair[0].shade.velocity, pair[1].shade.velocity);
+        if (frame === 1) assert.ok(pair[0].shade.value < releaseCover,
+          'Committed return starts naturally, without an artificial time delay.');
+        if (pair.every(context => context.finished)) break;
+      }
+      assert.ok(pair.every(context => context.finished), 'Both orientations finish the same return cleanly.');
+    }
+  }
+}
+
+// The release threshold uses the same distance basis as the visuals: a
+// slow 130px pull cannot unexpectedly dismiss merely because an iPad rotated.
+for (const [short, long] of [[834, 1194], [1024, 1366]]) {
+  for (const distance of [80, 130, 150]) {
+    const pair = [pulled(short, long, distance, 3), pulled(long, short, distance, 3)];
+    for (const context of pair) {
+      context.shouldDismissPull = shouldDismissPull;
+      context.swipeTarget = swipeTarget;
+      context.stage.hasPointerCapture = () => false;
+      context.scrollToPhoto = index => { context.position.target = index; };
+      context.dismiss = () => { context.dismissed = true; context.closing = context.returning = true; };
+      vm.runInContext(extract('endGesture'), context);
+      context.endGesture(500, false, 130, 100 + distance);
+    }
+    assert.equal(!!pair[0].dismissed, distance === 150);
+    assert.equal(!!pair[1].dismissed, !!pair[0].dismissed,
+      'The same deliberate pull reaches the same release decision in either orientation.');
+  }
+}
+
+// Safari toolbar height changes do not remeasure a held touch frame. The
+// normalizer must use the controller's captured width/height, not live chrome.
+{
+  const context = pulled(834, 1194, 200);
+  const before = context.shade.value;
+  context.dialog.clientWidth = 834;
+  context.dialog.clientHeight = 1050;
+  context.window = { addEventListener(type, callback) { context.resize = callback; } };
+  context.measure = () => { throw new Error('Toolbar-only resize must preserve the gesture frame.'); };
+  const resizeSource = source.match(/  window.addEventListener\('resize', function\(\) \{[\s\S]*?\n  \}, \{ passive: true \}\);/)?.[0];
+  assert.ok(resizeSource);
+  vm.runInContext(resizeSource, context);
+  context.resize();
+  context.moveGesture(130, 300, 96);
+  assert.equal(context.height, 1194);
+  assert.equal(context.shade.value, before, 'Toolbar movement cannot uncover more of the grid.');
+}
+
+// The actual press and movement handlers must leave text present until the
+// photograph moves. A stationary finger or small uncommitted jitter is not a drag.
+for (const fps of [30, 60, 120]) {
+  for (const axis of ['x', 'y']) {
+    const context = returning({ x: 0, y: 0, vx: 0, vy: 0 });
+    context.closing = context.returning = false;
+    context.zoom.value = context.zoom.target = context.shade.value = context.shade.target = 1;
+    context.stride = 414;
+    context.photographs = Array.from({ length: 5 }, () => ({}));
+    context.sampleVelocity = sampleVelocity;
+    context.dismissalOpacity = dismissalOpacity;
+    context.stopScroll = context.wake = () => {};
+    vm.runInContext(extract('beginGesture') + '\n' + extract('moveGesture'), context);
+    context.beginGesture(100, 200, 0, 1, 'touch', 2);
+    for (let frame = 1; frame <= fps / 5; frame++) {
+      context.tick(frame * 1000 / fps);
+      assert.equal(context.caption.value, 1, 'Press-down alone cannot fade the title.');
+      assert.equal(context.caption.target, 1);
+    }
+    context.moveGesture(103, 204, 210);
+    context.tick(216);
+    assert.equal(context.pointer.axis, null);
+    assert.equal(context.caption.value, 1, 'Small finger jitter keeps both photo and text unchanged.');
+    context.moveGesture(axis === 'x' ? 135 : 103, axis === 'y' ? 240 : 204, 225);
+    context.tick(233);
+    assert.equal(context.pointer.axis, axis);
+    assert.equal(context.caption.target, 0, 'The title fades once horizontal or vertical image movement starts.');
+    assert.ok(context.caption.value < 1);
   }
 }
 
@@ -162,4 +308,4 @@ for (const viewport of [667, 844, 1024, 1194, 1366]) {
 assert.ok(dismissalOpacity(150, 1024) > .96, 'An iPad 150px pull keeps more than96% cover.');
 assert.ok(dismissalOpacity(200, 1024) > .90, 'An iPad 200px pull keeps more than90% cover.');
 assert.ok(dismissalOpacity(150, 1194) > .98, 'Large iPads preserve the quieter reveal.');
-console.log('Return feel checks passed: real diagonal flicks, continuous rebound, direct finger tracking, following captions, delayed phone/iPad gallery reveal, and reduced motion.');
+console.log('Return feel checks passed: real diagonal flicks, continuous rebound, direct finger tracking, following captions, orientation-independent phone/iPad gallery reveal, and reduced motion.');

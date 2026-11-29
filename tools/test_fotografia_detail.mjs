@@ -269,7 +269,7 @@ const captionContext = {
   openingEffect: 'page', closing: false, returning: true, exposureIndex: 1, returnedCaption: null,
   position: spring(1), zoom: spring(.04), pullX: spring(0), y: spring(1), shade: spring(.2), fade: spring(1),
   ink: spring(0), caption: spring(0), press: spring(1), described: 1, states: [],
-  pointer: null, wheelDragging: false, frame: 0, previousTime: 0, height: 844,
+  pointer: null, wheelDragging: false, frame: 0, previousTime: 0, width: 390, height: 844,
   coverStarted: -1, revealStarted: -1, closingStarted: 0, reducedMotion: { matches: false }, touchInput: { matches: true },
   window: { dispatchEvent() {} }, CustomEvent: class {},
   clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
@@ -347,7 +347,7 @@ const pull = {
   pullX: spring(0), y: spring(0), shade: spring(1), press: spring(1), fade: spring(1),
   ink: spring(0), caption: spring(0), pointer: null,
   closing: false, returning: false, nativeScroll: false, wheelDragging: false,
-  height: 844, stride: 414, frame: 0, previousTime: 0,
+  width: 390, height: 844, stride: 414, frame: 0, previousTime: 0,
   openingEffect: 'page', exposureIndex: 0, described: 0, coverStarted: -1, revealStarted: -1,
   reducedMotion: { matches: false }, touchInput: { matches: true }, advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull, swipeTarget,
   clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
@@ -490,7 +490,7 @@ for (const height of [667, 844, 1194]) {
     position: spring(4), zoom: spring(1), pullX: spring(0), y: spring(0), shade: spring(1), press: spring(1), fade: spring(1),
     ink: spring(1), caption: spring(1),
     pointer: null, selected: 4, origin: { index: 4 }, closing: false, returning: false, dismissed: false,
-    coverStarted: -1, stride: 414, height: 844, touchInput: { matches: true },
+    coverStarted: -1, width: 390, stride: 414, height: 844, touchInput: { matches: true },
     dialog: { open: true, style: { top: '1000px' } },
     window: { scrollY: 1000, visualViewport: { scale: 1 } },
     panels: new Map(Array.from({ length: 10 }, (_, index) => [index, { print: { getBoundingClientRect() {
@@ -562,10 +562,10 @@ pull.closing = pull.returning = true;
 assert.ok(pull.frequency(pull.zoom) < openingFrequency, 'The return has a looser spring than opening.');
 assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.y), 'Scale and offset share the soft return pace.');
 assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.pullX));
-assert.equal(pull.frequency(pull.zoom), pull.frequency(pull.shade), 'The background returns with the photo, without a slow tail.');
+assert.ok(pull.frequency(pull.shade) > pull.frequency(pull.zoom), 'The backdrop clears promptly alongside the gentler photo arc.');
 const returnFrequency = pull.frequency(pull.zoom);
 pull.touchInput.matches = false;
-assert.equal(returnFrequency, pull.frequency(pull.zoom), 'Return keeps a relaxed pace; mobile damping adds a gentle rebound.');
+assert.ok(returnFrequency < pull.frequency(pull.zoom), 'Mobile return has a slightly fuller arc than desktop.');
 pull.closing = pull.returning = false;
 assert.ok(openingFrequency < pull.frequency(pull.zoom), 'Touch opening is softer than the desktop opening.');
 pull.touchInput.matches = true;
@@ -580,7 +580,7 @@ for (const fps of [30, 60, 120]) {
       'The softer mobile springs remain bounded at every refresh rate.');
     if (frame === Math.round(fps * .2)) {
       assert.ok(opening.value > .88 && opening.value < .96, 'Opening leaves room for a softer landing without feeling delayed.');
-      assert.ok(returning.value > .14 && returning.value < .19, 'Dismissal keeps a gentler pace than opening.');
+      assert.ok(returning.value > .17 && returning.value < .22, 'Dismissal keeps a gentler pace than opening.');
     }
   }
   assert.equal(opening.value, 1);
