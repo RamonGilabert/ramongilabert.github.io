@@ -104,6 +104,20 @@ figcaption span { transition: opacity 500ms ease-in-out; }
 
 /* MARK: - A closer look */
 
+/* Hide only the scrollbar's paint. Keep its gutter and native scrolling so
+   opening, returning and immediately scrolling cannot move the grid sideways. */
+html:has(.detail[open]) { scrollbar-color: transparent transparent; }
+html:has(.detail[open])::-webkit-scrollbar,
+html:has(.detail[open])::-webkit-scrollbar-track,
+html:has(.detail[open])::-webkit-scrollbar-thumb,
+html:has(.detail[open])::-webkit-scrollbar-corner {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+html:has(.detail[open])::-webkit-scrollbar-button { display: none; }
+
+
 html:has(.detail[open]) .print:not(.is-opening)::after { opacity: 0; transform: none; transition: none; }
 html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: none; transition: none; }
 .print.is-opening::after { opacity: var(--opening-red); transform: none; transition: none; }
