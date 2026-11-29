@@ -151,6 +151,15 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     pageContent.forEach(element => { element.inert = true; });
   }
 
+  function prepareGallery(index) {
+    const scroll = window.scrollY;
+    const rect = ensurePhotoVisible(index);
+    // Move the covered gallery before the pull reveals it. Keep this absolute
+    // layer at the same viewport position while the document changes offset.
+    if (window.scrollY !== scroll) dialog.style.top = window.scrollY + 'px';
+    return rect;
+  }
+
   function releaseDialog() {
     // Release input without closing/reopening or moving the visual layer
     // between the browser's top layer and the scrolling document.
@@ -558,7 +567,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     caption.target = 0;
     coverStarted = -1;
     releaseOpening();
-    const rect = ensurePhotoVisible(index);
+    const rect = prepareGallery(index);
     if (focusReturn !== gallery) focusReturn = photographs[index].print;
     returning = settings.effect !== 'detail' && rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.left < width && rect.bottom > 0 && rect.top < height;
     holdReturnedCaption(index);
@@ -597,7 +606,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     pullX.target = y.target = 0;
     shade.target = 1;
     zoom.target = 1;
-    press.target = .97;
+    press.target = 1;
     wake();
   }
 
@@ -677,11 +686,11 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     const intended = position.target;
     event.preventDefault();
     stopScroll();
+    prepareGallery(clamp(Math.round(position.value), 0, photographs.length - 1));
     const print = panels.get(selected).print.getBoundingClientRect();
     const outside = event.clientX < print.left || event.clientX > print.right || event.clientY < print.top || event.clientY > print.bottom;
     beginGesture(event.clientX, event.clientY, event.timeStamp, event.pointerId, event.pointerType, intended);
     pointer.background = outside;
-    if (outside) press.target = 1;
     stage.setPointerCapture(event.pointerId);
   });
   stage.addEventListener('pointermove', function(event) {

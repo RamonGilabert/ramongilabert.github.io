@@ -58,6 +58,54 @@ context.pointerDown({ target: { closest: () => null }, isPrimary: true, button: 
 assert.equal(context.opened, undefined);
 assert.equal(context.pointer, null, 'A new photo tap does not begin a gesture on the old photo.');
 
+// After carousel browsing, put the gallery destination in place on finger-down
+// while the backdrop is still opaque. Re-anchoring must leave the held photo
+// in exactly the same viewport position, including hit testing its background.
+{
+  const gallerySource = await fs.readFile(new URL('../public/js/fotografia.js', import.meta.url), 'utf8');
+  const ensure = gallerySource.match(/  function ensurePhotoVisible\(index\) \{[\s\S]*?\n  \}/)[0];
+  const prepare = source.match(/  function prepareGallery\(index\) \{[\s\S]*?\n  \}/)?.[0] || '';
+  const begin = source.match(/  function beginGesture\([^)]*\) \{[\s\S]*?\n  \}/)[0];
+  const scrolls = [];
+  const gesture = {
+    closing: false, opening: false, pointer: null, selected: 1, viewport: 844, frame: 0,
+    position: { value: 1, target: 1, velocity: 0 }, zoom: { value: 1, target: 1, velocity: 0 },
+    pullX: spring(0), y: spring(0), shade: spring(1), press: spring(1), fade: spring(1),
+    window: { scrollY: 200, scrollTo({ top }) { this.scrollY = top; scrolls.push(top); } },
+    dialog: { open: true, style: { top: '200px' } },
+    photographs: [null, { y: 2400, height: 240 }],
+    clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
+    scrollFor: (photo, center) => photo.y + photo.height / 2 - center,
+    trackpad: { reset() {} }, cancelAnimationFrame() {}, draw() {},
+    settleWheel() {}, stopScroll() {}, wake() {},
+    stage: { addEventListener(type, callback) { gesture.down = callback; }, setPointerCapture() {} }
+  };
+  gesture.photographs[1].image = { getBoundingClientRect() {
+    const top = 2400 - gesture.window.scrollY;
+    return { top, bottom: top + 240, left: 24, width: 300, height: 240, right: 324 };
+  } };
+  const visibleBox = () => {
+    const top = Number.parseFloat(gesture.dialog.style.top) - gesture.window.scrollY + 180;
+    return { top, bottom: top + 300, left: 24, right: 366 };
+  };
+  gesture.panels = new Map([[1, { print: { getBoundingClientRect: visibleBox } }]]);
+  const originalBox = visibleBox();
+  vm.createContext(gesture);
+  vm.runInContext(ensure + '\n' + prepare + '\n' + begin + '\n' + pointerDown, gesture);
+  gesture.down({ target: { closest: () => null }, isPrimary: true, button: 0,
+    clientX: 195, clientY: 300, timeStamp: 0, pointerId: 1, pointerType: 'touch', preventDefault() {} });
+  assert.equal(scrolls.length, 1, 'The offscreen destination scrolls on pointerdown, before a pull or release.');
+  assert.equal(gesture.window.scrollY, 2098);
+  assert.deepEqual(visibleBox(), originalBox, 'The lightbox stays anchored under the finger during the gallery move.');
+  assert.equal(gesture.pointer.background, false, 'Repositioning must not turn a photo press into a background tap.');
+  assert.equal(gesture.shade.value, 1, 'The gallery moves while fully covered.');
+  assert.equal(gesture.press.target, 1, 'Touching the open lightbox does not shrink its photo.');
+  for (let i = 0; i < 30; i++) advanceSpring(gesture.press, .016, 38);
+  assert.equal(gesture.press.value, 1, 'Holding in the lightbox has no down-scale animation.');
+  gesture.prepareGallery(1);
+  assert.equal(scrolls.length, 1, 'Preparing the actual dismissal does not move the page again.');
+}
+
 // Exercise the real async opener. The most recent tap wins even when decodes
 // finish out of order, and the backdrop keeps its current opacity and velocity.
 const pending = new Map();
