@@ -15,8 +15,8 @@
 .home-contact { grid-row: 3; padding: 0; text-align: inherit; }
 .home-identity h1, .home-identity p { margin: 0; font: inherit; }
 .is-arriving .home-line { visibility: hidden; }
-.home-photo, .home-contact { transition: opacity 200ms; }
-.home-photo:hover, .home-contact:hover { opacity: .5; }
+.home-page a, .home-contact { transition: opacity 200ms; }
+.home-page a:hover, .home-contact:hover { opacity: .5; }
 
 @media (max-width: 700px) {
   .home-page { margin-right: 40px; padding-top: var(--page-top); }
