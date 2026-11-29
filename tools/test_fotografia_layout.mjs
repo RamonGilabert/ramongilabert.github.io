@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { followingTop, parallaxRange } from '../public/js/fotografia-layout.js';
+import { followingTop, parallaxRange, mobileSpeeds } from '../public/js/fotografia-layout.js';
 
 // Every pair keeps its visible gap throughout scrolling, across tall and short
 // windows. Equal speeds must give exactly the requested spacing at every point.
@@ -22,8 +22,8 @@ const equal = { y: 0, height: 350, speed: .22 };
 assert.ok(Math.abs(followingTop(equal, equal, 52, 568) - followingTop(equal, equal, 52, 1800)) < 1e-8);
 
 // Native scroll timelines must reproduce the old drift, including both clamps.
-for (const viewport of [568, 844, 1100]) for (const height of [160, 500, 1400]) {
-  const photo = { y: 1200, height, speed: .22 };
+for (const viewport of [568, 844, 1100]) for (const height of [160, 500, 1400]) for (const speed of mobileSpeeds) {
+  const photo = { y: 1200, height, speed };
   photo.range = ((viewport + height) / 2 + 200) * photo.speed / (1 - photo.speed);
   const roomTop = 340;
   const { start, end } = parallaxRange(photo, roomTop, viewport);
@@ -33,6 +33,30 @@ for (const viewport of [568, 844, 1100]) for (const height of [160, 500, 1400]) 
     const original = Math.max(-photo.range, Math.min(photo.range,
       (scroll + viewport / 2 - roomTop - photo.y - height / 2) * photo.speed));
     assert.ok(Math.abs(native - original) < 1e-8);
+  }
+}
+
+// Varied mobile speeds must keep captions and neighbouring prints separated,
+// including when either print's motion reaches its offscreen clamp.
+for (const viewport of [568, 844, 1100]) for (const gap of [28, 40, 52]) {
+  for (const firstHeight of [160, 350, 1000]) for (const nextHeight of [180, 500, 1200]) {
+    for (let index = 0; index < mobileSpeeds.length; index++) {
+      const first = { y: 1200, height: firstHeight, speed: mobileSpeeds[index] };
+      const next = { height: nextHeight, speed: mobileSpeeds[(index + 1) % mobileSpeeds.length] };
+      next.y = followingTop(first, next, gap, viewport);
+      function top(photo, scroll) {
+        const range = ((viewport + photo.height) / 2 + 200) * photo.speed / (1 - photo.speed);
+        const drift = Math.max(-range, Math.min(range, (scroll + viewport / 2 - photo.y - photo.height / 2) * photo.speed));
+        return photo.y + drift - scroll;
+      }
+      for (let scroll = 0; scroll < 4800; scroll += 17) {
+        const firstTop = top(first, scroll), firstBottom = firstTop + first.height;
+        const nextTop = top(next, scroll);
+        if (firstBottom > 0 && firstTop < viewport && nextTop < viewport && nextTop + next.height > 0) {
+          assert.ok(nextTop - firstBottom >= gap - 1e-8, 'Visible mobile neighbours retain their minimum gap.');
+        }
+      }
+    }
   }
 }
 console.log('Layout checks passed: visible separation and equivalent native parallax.');

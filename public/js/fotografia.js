@@ -1,11 +1,11 @@
 // Fotografia — a thirteen-column room and a shortest-column contact sheet.
 // Native scrolling. No animation dependencies. All geometry is cached on layout.
-import { settle, transitionPlans, parallaxGap } from './fotografia-motion.js?v=49';
-import { createDetail } from './fotografia-detail.js?v=49';
+import { settle, transitionPlans } from './fotografia-motion.js?v=49';
+import { createDetail } from './fotografia-detail.js?v=50';
 import { develop } from './photographic.js?v=47';
 import { settings, developText, arrive } from './site.js?v=47';
 import { connectPhotoLinks } from './fotografia-links.js?v=45';
-import { followingTop, parallaxRange } from './fotografia-layout.js?v=49';
+import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.js?v=50';
 
 (function() {
   'use strict';
@@ -246,7 +246,7 @@ import { followingTop, parallaxRange } from './fotografia-layout.js?v=49';
       photo.span = span;
       photo.width = grid ? (roomWidth - gap * (count - 1)) / count : unit * span + gap * (span - 1);
       photo.speed = grid || list || reducedMotion.matches ? 0 : mobile ?
-        (scrollTimeline ? .22 : 0) : columnSpeeds[Math.min(3, Math.floor(column / 3))];
+        (scrollTimeline ? mobileSpeeds[index % mobileSpeeds.length] : 0) : columnSpeeds[Math.min(3, Math.floor(column / 3))];
       photo.element.style.width = photo.width + 'px';
       photo.image.sizes = Math.ceil(photo.width) + 'px';
     });
@@ -286,7 +286,7 @@ import { followingTop, parallaxRange } from './fotografia-layout.js?v=49';
       if (grid) heights[column] = y + photo.height + gap;
       else if (mobile) {
         const next = photographs[index + 1];
-        cursor = y + photo.height + (next ? parallaxGap(photo, next, air) : air);
+        cursor = next ? followingTop(photo, next, air, viewport) : y + photo.height + air;
       }
       else {
         cursor = y + photo.height * (.38 + photo.random * .12) + air;

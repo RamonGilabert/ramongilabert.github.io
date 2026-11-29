@@ -184,6 +184,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function holdReturnedCaption(index) {
+    if (returnedCaption?.element === photographs[index].caption && !returnedCaption.revealing) return;
     cancelReturnedCaption();
     const element = photographs[index].caption;
     returnedCaption = { element: element, opacity: getComputedStyle(element).opacity, revealing: false,
@@ -221,6 +222,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function select(index) {
     if (index !== selected) {
       restoreSource();
+      cancelReturnedCaption();
       selected = index;
       const photo = photographs[index];
       status.textContent = (index + 1) + ' of ' + photographs.length + '. ' + photo.image.alt;
@@ -231,6 +233,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       (openingEffect !== 'detail' || shade.value > .999 && fade.value > .999)) {
       source = photographs[index].print;
       source.style.visibility = 'hidden';
+      holdReturnedCaption(index);
       releaseOpening();
     }
   }
@@ -335,7 +338,6 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (y.value < 0) { y.value = 0; y.velocity = 0; }
     if (shade.value < 0 || shade.value > 1) { shade.value = clamp(shade.value, 0, 1); shade.velocity = 0; }
     render(now);
-    if (closing && shade.value < .35 && (returning ? zoom.value < .08 && Math.abs(position.value - position.target) < .04 && y.value < 8 : fade.value < .12)) revealReturnedCaption();
     if (closing && shade.value < .003 && (returning ? zoom.value === 0 && y.value === 0 && Math.abs(position.value - position.target) < .001 : fade.value < .002)) {
       handoff();
       dialog.close();
@@ -346,19 +348,26 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function wake() {
-    if (!frame && dialog.open) {
+    if (!frame && dialog.open && !opening) {
       previousTime = performance.now();
       frame = requestAnimationFrame(tick);
     }
   }
 
   async function open(index, options = {}) {
-    if (index < 0 || index >= photographs.length || dialog.open || opening) return;
+    const interrupting = dialog.open && closing;
+    if (index < 0 || index >= photographs.length || (dialog.open || opening) && !interrupting) return;
     opening = true;
     const version = ++openVersion;
+    if (interrupting) {
+      // Hold the current frame while the tapped image decodes. Reuse the modal
+      // and backdrop so switching never waits for the old closing animation.
+      cancelAnimationFrame(frame); frame = 0;
+      clearOpeningTint();
+      releaseOpening();
+    }
     beforeOpen();
-    cancelReturnedCaption();
-    openingEffect = options.reveal ? 'detail' : settings.effect;
+    if (!interrupting) cancelReturnedCaption();
     opener = photographs[index].print;
     const keyboard = options.keyboard ?? (!options.reveal && document.activeElement === opener && opener.matches(':focus-visible'));
     focusReturn = keyboard ? opener : gallery;
@@ -372,13 +381,15 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (version !== openVersion) return;
     opening = false;
     opener.removeAttribute('aria-busy');
-    if (!image) { releaseOpening(); return; }
+    if (!image) { releaseOpening(); if (interrupting) wake(); return; }
+    if (interrupting) { handoff(); cancelReturnedCaption(); }
+    openingEffect = options.reveal ? 'detail' : settings.effect;
     exposureIndex = index;
     exposureRed = 1;
     origin = { index: index, rect: photographs[index].image.getBoundingClientRect() };
     reset(position, index); reset(y, 0); reset(press, 1); reset(fade, 1); reset(ink, 0); reset(caption, 0);
     reset(zoom, openingEffect !== 'detail' && !reducedMotion.matches ? 0 : 1);
-    reset(shade, reducedMotion.matches ? 1 : 0);
+    if (!interrupting || reducedMotion.matches) reset(shade, reducedMotion.matches ? 1 : 0);
     zoom.target = shade.target = 1;
     closing = false;
     stage.classList.remove('is-native');
@@ -391,7 +402,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     reveal();
     dialog.dataset.background = background;
     document.documentElement.classList.add('has-detail');
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     describe(index);
     measure();
     render(performance.now());
@@ -415,12 +426,12 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function resumeClosing(freshInput = false) {
     if (!closing) return true;
     if (!closeCanInterrupt && !freshInput) return false;
+    if (opening) { opening = false; openVersion++; releaseOpening(); }
     const now = performance.now();
     const progress = exposureProgress(now);
     exposureRed *= closingTintAt(frozenProgress, progress, now - closingStarted);
     if (revealStarted >= 0) revealStarted = progress < 1 ? now - progress * 2400 : -1;
     closing = returning = false;
-    cancelReturnedCaption();
     coverStarted = -1;
     position.target = clamp(Math.round(position.value), 0, photographs.length - 1);
     select(position.target);
@@ -431,16 +442,19 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function dismiss(interruptible = true) {
-    if (opening && !dialog.open) {
+    if (opening) {
       opening = false;
       openVersion++;
       releaseOpening();
-      window.dispatchEvent(new CustomEvent('photochange', { detail: { index: null } }));
-      return;
+      if (!dialog.open) {
+        window.dispatchEvent(new CustomEvent('photochange', { detail: { index: null } }));
+        return;
+      }
     }
     if (!dialog.open) return;
     if (closing) {
       if (interruptible === false) closeCanInterrupt = false;
+      wake();
       return;
     }
     const gesture = pointer;
@@ -550,8 +564,26 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     wake();
   }
 
+  function galleryPhotoAt(x, y) {
+    // The modal owns hit testing while it closes, so inspect the visible
+    // thumbnails underneath it on fresh input only, never during scrolling.
+    return photographs.findIndex(function(photo) {
+      const rect = photo.image.getBoundingClientRect();
+      return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    });
+  }
+
   stage.addEventListener('pointerdown', function(event) {
-    if (event.target.closest('.detail-ui') || !event.isPrimary || event.button !== 0 || !dialog.open || closing && !resumeClosing(true)) return;
+    if (event.target.closest('.detail-ui') || !event.isPrimary || event.button !== 0 || !dialog.open) return;
+    if (closing) {
+      const index = galleryPhotoAt(event.clientX, event.clientY);
+      if (index >= 0 && index !== selected) {
+        event.preventDefault();
+        open(index, { keyboard: false });
+        return;
+      }
+      if (!resumeClosing(true)) return;
+    }
     if (pointer) endGesture(event.timeStamp, true);
     settleWheel();
     trackpad.reset();
