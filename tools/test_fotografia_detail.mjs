@@ -926,7 +926,8 @@ const loadSource = source.match(/  function load\(index\) \{[\s\S]*?\n  \}/)?.[0
 assert.ok(loadSource);
 let decodes = 0;
 Object.assign(lifecycle, {
-  photographs: Array.from({ length: 12 }, (_, index) => ({ image: { src: `photo-${index}` } })),
+  photographs: Array.from({ length: 12 }, (_, index) => ({ src: `photo-${index}`, fallbackSrc: `photo-${index}.jpg`,
+    image: { getAttribute() { return `photo-${index}`; } } })),
   decoded: new Map(), panels: new Map(),
   Image: class { decode() { decodes++; return Promise.resolve(); } },
   cancelAnimationFrame() {}, clearOpeningTint() {}, handoff() {},
@@ -962,6 +963,24 @@ for (let i = 5; i < 12; i++) {
   await lifecycle.load(i);
   assert.equal(lifecycle.decoded.size, 5, 'The warm cache never grows beyond five photos.');
 }
+
+// Interrupted detail requests try the alternate encoding. If both fail, a
+// later tap gets another chance without flushing successful cache entries.
+const attempts = [];
+let failingSources = new Set(['photo-0', 'photo-0.jpg']);
+lifecycle.Image = class {
+  decode() {
+    attempts.push(this.src);
+    return failingSources.has(this.src) ? Promise.reject(new Error('interrupted')) : Promise.resolve();
+  }
+};
+assert.equal(await lifecycle.load(0), null);
+assert.ok(!lifecycle.decoded.has(0));
+failingSources.delete('photo-0.jpg');
+assert.equal((await lifecycle.load(0)).src, 'photo-0.jpg');
+assert.deepEqual(attempts, ['photo-0', 'photo-0.jpg', 'photo-0', 'photo-0.jpg']);
+lifecycle.photographs[2].image.getAttribute = () => 'photo-2.jpg';
+assert.equal((await lifecycle.load(2)).src, 'photo-2.jpg');
 
 const wheelSource = source.match(/  window.addEventListener\('wheel', function\(event\) \{[\s\S]*?\n  \}, \{ capture: true, passive: false \}\);/)?.[0];
 const wheel = { closing: true, dialog: { open: true }, wheelGuard: false,

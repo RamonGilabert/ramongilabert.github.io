@@ -2,7 +2,8 @@
 // Native scrolling. No animation dependencies. All geometry is cached on layout.
 import { connectPhotoSharing } from './fotografia-sharing.js?v=91';
 import { settle, transitionPlans } from './fotografia-motion.js?v=49';
-import { createDetail } from './fotografia-detail.js?v=87';
+import { createDetail } from './fotografia-detail.js?v=92';
+import { createThumbnailLoader } from './fotografia-images.js?v=92';
 import { connectPhotoInput } from './fotografia-input.js?v=90';
 import { develop } from './photographic.js?v=47';
 import { settings, developText, arrive } from './site.js?v=70';
@@ -77,6 +78,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
   function prepare(photos) {
     const fragment = document.createDocumentFragment();
     const grouped = new Map();
+    const loadThumbnail = createThumbnailLoader();
 
     photos.forEach(function(photo) {
       const location = photo.group || photo.city || photo.country || photo.location || 'Elsewhere';
@@ -127,9 +129,9 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
         image.decoding = 'async';
         if (index === 1) image.fetchPriority = 'high';
         image.sizes = '(max-width: 700px) 80vw, 34vw';
-        if (photo.srcset) image.srcset = photo.srcset;
-        image.src = photo.src;
-        image.addEventListener('error', () => figure.classList.add('unavailable'), { once: true });
+        const fallbackSrc = '/fotografia/share/' + encodeURIComponent(photo.id) + '.jpg';
+        image.style.aspectRatio = photo.width + ' / ' + photo.height;
+        loadThumbnail(image, photo, fallbackSrc, figure);
         const coordinates = Number.isFinite(photo.latitude) && Number.isFinite(photo.longitude);
         const approximate = photo.coordinateAccuracy !== 'exact';
         location.className = 'caption-location';
@@ -148,7 +150,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
         figure.append(print, caption);
         fragment.append(figure);
 
-        photographs.push({ id: photo.id, number: photo.number, location: photo.location || photo.city || photo.country,
+        photographs.push({ id: photo.id, src: photo.src, fallbackSrc, number: photo.number, location: photo.location || photo.city || photo.country,
           latitude: photo.latitude, longitude: photo.longitude, lens: photo.lens, element: figure, print: print, image: image, caption: caption, ratio: photo.height / photo.width,
           random: seed(photo.id), x: 0, y: 0, width: 0, height: 0, drift: 0, speed: 0, range: 0 });
       });

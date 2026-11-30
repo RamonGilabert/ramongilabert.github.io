@@ -99,7 +99,6 @@ figcaption span { transition: opacity 500ms ease-in-out; }
 .is-grid figcaption { display: none; }
 .is-grid.is-changing-view figcaption { display: flex; position: absolute; top: 100%; left: 0; width: 100%; pointer-events: none; }
 .is-captionless .photograph figcaption { display: none; }
-.unavailable .print { min-height: 160px; }
 .unavailable .print::before { content: 'View photograph'; position: absolute; inset: 45% 0 auto; text-align: center; font-size: 13px; }
 
 /* MARK: - A closer look */

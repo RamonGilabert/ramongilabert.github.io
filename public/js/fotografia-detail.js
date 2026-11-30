@@ -318,8 +318,19 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     let cached = decoded.get(index);
     if (!cached) {
       const image = new Image();
-      image.src = photographs[index].image.src;
-      cached = { image: image, promise: image.decode().then(() => image).catch(() => null) };
+      const photo = photographs[index];
+      // Reuse a successful JPEG fallback when the thumbnail needed it.
+      const usingJPEG = photo.image.getAttribute('src') === photo.fallbackSrc;
+      image.src = usingJPEG ? photo.fallbackSrc : photo.src;
+      const promise = image.decode().catch(() => {
+        image.src = usingJPEG ? photo.src : photo.fallbackSrc;
+        return image.decode();
+      }).then(() => image).catch(() => {
+        // A later tap can start a fresh request after a connection failure.
+        if (decoded.get(index)?.image === image) decoded.delete(index);
+        return null;
+      });
+      cached = { image, promise };
     }
     // Keep the five most recently used images warm after a completed close too.
     // A fresh press should not pay for decoding the same photograph again.
