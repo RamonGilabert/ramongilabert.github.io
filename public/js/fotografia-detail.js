@@ -319,26 +319,34 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     }
   }
 
-  function load(index) {
+  function load(index, refresh = false) {
     let cached = decoded.get(index);
-    if (!cached) {
-      const image = new Image();
+    if (!cached || refresh) {
+      const image = cached?.image || new Image();
       const photo = photographs[index];
-      // Reuse a successful JPEG fallback when the thumbnail needed it.
-      const usingJPEG = photo.image.getAttribute('src') === photo.fallbackSrc;
-      image.src = usingJPEG ? photo.fallbackSrc : photo.src;
-      const promise = image.decode().catch(() => {
+      if (!cached) {
+        // Reuse a successful JPEG fallback when the thumbnail needed it.
+        const usingJPEG = photo.image.getAttribute('src') === photo.fallbackSrc;
+        image.src = usingJPEG ? photo.fallbackSrc : photo.src;
+      }
+      const entry = { image, promise: null };
+      entry.promise = image.decode().then(() => image).catch(() => {
+        // A newer tap owns this node now; an older failure must not change
+        // its source or evict the replacement readiness check.
+        if (decoded.get(index) !== entry) return null;
+        const usingJPEG = image.getAttribute('src') === photo.fallbackSrc;
         image.src = usingJPEG ? photo.src : photo.fallbackSrc;
-        return image.decode();
-      }).then(() => image).catch(() => {
+        return image.decode().then(() => image);
+      }).catch(() => {
         // A later tap can start a fresh request after a connection failure.
-        if (decoded.get(index)?.image === image) decoded.delete(index);
+        if (decoded.get(index) === entry) decoded.delete(index);
         return null;
       });
-      cached = { image, promise };
+      cached = entry;
     }
     // Keep the five most recently used images warm after a completed close too.
-    // A fresh press should not pay for decoding the same photograph again.
+    // Reuse their nodes and requests, but refresh decode readiness on opening:
+    // a detached image's old resolved promise cannot guarantee its next paint.
     decoded.delete(index);
     decoded.set(index, cached);
     while (decoded.size > 5) decoded.delete(decoded.keys().next().value);
@@ -385,7 +393,6 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     for (const [index, panel] of panels) {
       if (index < first || index > last) { panel.exposure?.remove(); panel.element.remove(); panels.delete(index); decoded.delete(index); }
     }
-    if (!closing) select(current);
     const browsing = pointer?.axis === 'x' || wheelDragging || nativeScroll || Math.abs(position.value - position.target) > .001;
     const pulling = closing && returning || pointer?.axis === 'y' || pullX.value !== 0 && !browsing;
     const progress = exposureProgress(now);
@@ -425,6 +432,9 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     info.style.transform = pointer?.axis === 'y' || closing && returning || !browsing && (y.value !== 0 || pullX.value !== 0) ?
       'translate3d(' + pullX.value + 'px,' + y.value + 'px,0)' : '';
     if (progress === 1) revealStarted = -1;
+    // Hand off only after the replacement has its geometry and visibility in
+    // this same render, including a reused image on the second opening.
+    if (!closing) select(current);
   }
 
   function tick(now) {
@@ -509,7 +519,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     opener.style.setProperty('--opening-filter', appearance.filter);
     opener.classList.add('is-opening');
     opener.setAttribute('aria-busy', 'true');
-    const image = await load(index);
+    const image = await load(index, true);
     if (version !== openVersion) return;
     opening = false;
     opener.removeAttribute('aria-busy');

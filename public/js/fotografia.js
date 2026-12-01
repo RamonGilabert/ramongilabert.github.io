@@ -2,7 +2,7 @@
 // Native scrolling. No animation dependencies. All geometry is cached on layout.
 import { connectPhotoSharing } from './fotografia-sharing.js?v=91';
 import { settle, transitionPlans } from './fotografia-motion.js?v=49';
-import { createDetail } from './fotografia-detail.js?v=94';
+import { createDetail } from './fotografia-detail.js?v=96';
 import { createThumbnailLoader } from './fotografia-images.js?v=92';
 import { connectPhotoInput } from './fotografia-input.js?v=93';
 import { develop } from './photographic.js?v=47';

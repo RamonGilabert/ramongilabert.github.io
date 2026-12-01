@@ -231,6 +231,45 @@ assert.equal(openingContext.returnedCaption, null, 'A queued close cannot restar
 const selectSource = source.match(/  function select\(index\) \{[\s\S]*?\n  \}/)?.[0];
 const tickSource = source.match(/  function tick\(now\) \{[\s\S]*?\n  \}/)?.[0];
 assert.ok(selectSource && tickSource);
+// A ready image must also have its current geometry and visibility applied
+// before it takes over from the gallery thumbnail, including a reused panel.
+{
+  const panel = { element: { style: { visibility: 'hidden' }, setAttribute() {} },
+    print: { style: {} }, image: { style: { opacity: 0 }, complete: true, naturalWidth: 1200 },
+    width: 200, centerY: 200, developing: true };
+  let hidden = 0;
+  const printStyle = {};
+  const handoff = {
+    returnPanel: null, nativeScroll: false, closing: false, returning: false, pointer: null, wheelDragging: false,
+    position: spring(0), pullX: spring(0), y: spring(0), zoom: spring(0), press: spring(1),
+    shade: spring(0), fade: spring(1), ink: spring(0), caption: spring(0),
+    width: 390, height: 844, stride: 414, exposureIndex: 0, revealStarted: -1, touchInput: { matches: true },
+    origin: { index: 0, rect: { left: 24, top: 200, width: 100, height: 80 } },
+    window: { scrollY: 0, dispatchEvent() {} }, settings: { red: false },
+    photographs: [{ ratio: .8, print: { style: printStyle }, image: { alt: 'Photo' } }],
+    panels: new Map([[0, panel]]), panelAt: () => panel,
+    stage: { scrollLeft: 0 }, backdrop: { style: {} }, track: { style: { opacity: 0 } },
+    close: { style: {} }, info: { style: {} }, dialog: { open: true, style: { opacity: 0 } },
+    source: null, selected: -1, prepared: -1, status: {}, openingEffect: 'page',
+    exposureProgress: () => 1, positionReturnedCaption() {}, restoreSource() {}, releaseReturnedCaption() {},
+    holdReturnedCaption() {}, releaseOpening() {}, CustomEvent: class {},
+    clamp: (v, min, max) => Math.max(min, Math.min(max, v))
+  };
+  Object.defineProperty(printStyle, 'visibility', { set(value) {
+    if (value !== 'hidden') return;
+    assert.equal(panel.element.style.visibility, '', 'The replacement panel is visible before hiding its thumbnail.');
+    assert.ok(panel.print.style.transform, 'The replacement is positioned before the source handoff.');
+    assert.equal(panel.image.style.opacity, 1, 'A previous exposure cannot leave the replacement transparent.');
+    assert.equal(handoff.track.style.opacity, 1, 'The replacement track is visible before the source handoff.');
+    assert.equal(handoff.dialog.style.opacity, 1);
+    hidden++;
+  } });
+  const renderSource = source.match(/  function render\(now\) \{[\s\S]*?\n  \}/)[0];
+  vm.createContext(handoff);
+  vm.runInContext(selectSource + '\n' + renderSource, handoff);
+  handoff.render(0);
+  assert.equal(hidden, 1, 'The thumbnail and prepared image exchange visibility in the same render.');
+}
 // Carousel selection prepares its grid destination behind the opaque layer,
 // before another finger-down can start to uncover it.
 {
@@ -955,14 +994,17 @@ queuedCloses.shift()();
 
 // A completed dismissal releases panels but keeps a bounded decoded cache.
 // Reopening the same photo or its neighbor must not create another Image.
-const loadSource = source.match(/  function load\(index\) \{[\s\S]*?\n  \}/)?.[0];
+const loadSource = source.match(/  function load\(index(?:, refresh = false)?\) \{[\s\S]*?\n  \}/)?.[0];
 assert.ok(loadSource);
 let decodes = 0;
 Object.assign(lifecycle, {
   photographs: Array.from({ length: 12 }, (_, index) => ({ src: `photo-${index}`, fallbackSrc: `photo-${index}.jpg`,
     image: { getAttribute() { return `photo-${index}`; } } })),
   decoded: new Map(), panels: new Map(),
-  Image: class { decode() { decodes++; return Promise.resolve(); } },
+  Image: class {
+    getAttribute(name) { return this[name]; }
+    decode() { decodes++; return Promise.resolve(); }
+  },
   cancelAnimationFrame() {}, clearOpeningTint() {}, handoff() {},
   frame: 0, pointer: null, closing: true, opening: false, selected: 0, described: 0, nativeScroll: false,
   stage: { classList: { remove() {} } }, trackpad: { reset() {} }, wheelGuard: false,
@@ -991,7 +1033,7 @@ assert.equal(closeNotifications, 1, 'Completed cleanup is idempotent even withou
 assert.equal(lifecycle.dialog.open, false);
 assert.equal(await lifecycle.load(0), firstDecoded);
 await lifecycle.load(1);
-assert.equal(decodes, 5, 'Completed dismissal does not force either visible photo to decode again.');
+assert.equal(decodes, 5, 'Ordinary preloading reuses the cached request; fresh presentation checks readiness separately.');
 for (let i = 5; i < 12; i++) {
   await lifecycle.load(i);
   assert.equal(lifecycle.decoded.size, 5, 'The warm cache never grows beyond five photos.');
@@ -1002,6 +1044,7 @@ for (let i = 5; i < 12; i++) {
 const attempts = [];
 let failingSources = new Set(['photo-0', 'photo-0.jpg']);
 lifecycle.Image = class {
+  getAttribute(name) { return this[name]; }
   decode() {
     attempts.push(this.src);
     return failingSources.has(this.src) ? Promise.reject(new Error('interrupted')) : Promise.resolve();
@@ -1014,6 +1057,106 @@ assert.equal((await lifecycle.load(0)).src, 'photo-0.jpg');
 assert.deepEqual(attempts, ['photo-0', 'photo-0.jpg', 'photo-0', 'photo-0.jpg']);
 lifecycle.photographs[2].image.getAttribute = () => 'photo-2.jpg';
 assert.equal((await lifecycle.load(2)).src, 'photo-2.jpg');
+
+// A warm reopen must obtain new decode readiness. The old resolved promise
+// outlives the bitmap's presentation guarantee after the image is detached.
+{
+  const requests = [], images = [], sourceWrites = [];
+  const thumbnail = { ...simpleElement(), getBoundingClientRect: () => ({ left: 24, top: 200, width: 250, height: 180 }) };
+  const readiness = {
+    dialog: { ...simpleElement(), open: false, dataset: {}, contains: () => false },
+    closing: false, opening: false, selected: -1, described: -1, prepared: -1, openVersion: 0, frame: 0,
+    photographs: [{ print: thumbnail, src: 'photo-0.webp', fallbackSrc: 'photo-0.jpg',
+      image: { getAttribute: () => 'photo-0.webp' } }],
+    decoded: new Map(), panels: new Map(), pageContent: [],
+    Image: class {
+      constructor() { images.push(this); }
+      set src(value) { this.currentSource = value; sourceWrites.push(value); }
+      get src() { return this.currentSource; }
+      getAttribute(name) { return this[name]; }
+      decode() { return new Promise((resolve, reject) => requests.push({ resolve, reject })); }
+    },
+    position: spring(0), zoom: spring(0), pullX: spring(0), y: spring(0), shade: spring(0),
+    press: spring(1), fade: spring(1), ink: spring(0), caption: spring(0),
+    settings: { effect: 'page' }, reducedMotion: { matches: false }, gallery: {},
+    pressFeedback: { take: () => ({ value: 1, velocity: 0 }) },
+    performance: { now: () => 350 }, getComputedStyle: () => ({ opacity: '0', filter: 'none' }),
+    document: { activeElement: null }, window: { dispatchEvent() {} }, CustomEvent: class {},
+    stage: { classList: { remove() {} }, focus() {} },
+    wheelSwipe: { reset() {} }, trackpad: { reset() {} }, wheelGuard: false, background: 'white',
+    cancelAnimationFrame() {}, clearOpeningTint() {}, releaseOpening() {}, beforeOpen() {},
+    releaseWheelListener() {}, reveal() {}, describe() {}, measure() {}, fadeOpeningTint() {}, wake() {},
+    reset(state, value) { state.value = state.target = value; state.velocity = 0; },
+    presentDialog() { readiness.dialog.open = true; },
+    handoff() { thumbnail.style.visibility = ''; readiness.source = null; },
+    rendered: 0,
+    render() { readiness.rendered++; readiness.selected = 0; readiness.source = thumbnail; thumbnail.style.visibility = 'hidden'; }
+  };
+  const finishSource = source.match(/  function finishClose\(\) \{[\s\S]*?\n  \}/)[0];
+  vm.createContext(readiness);
+  vm.runInContext(loadSource + '\n' + openSource + '\n' + finishSource, readiness);
+  const firstOpen = readiness.open(0, { keyboard: false });
+  requests[0].resolve();
+  await firstOpen;
+  assert.equal(readiness.rendered, 1);
+  const originalImage = readiness.decoded.get(0).image;
+  readiness.dialog.open = false;
+  readiness.finishClose();
+  assert.equal(thumbnail.style.visibility, '');
+  const secondOpen = readiness.open(0, { keyboard: false });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(readiness.rendered, 1, 'A second open cannot render from an expired cached decode promise.');
+  assert.equal(readiness.opening, true, 'The new presentation waits for its own decode result.');
+  assert.equal(readiness.dialog.open, false, 'Decoding cannot expose an empty lightbox layer.');
+  assert.equal(thumbnail.style.visibility, '', 'The gallery photo stays visible throughout the fresh readiness check.');
+  assert.equal(requests.length, 2, 'Reopening requests fresh decode readiness even for a cached image.');
+  assert.equal(images.length, 1, 'Fresh decoding retains the existing Image node.');
+  assert.deepEqual(sourceWrites, ['photo-0.webp'], 'Reopening does not restart the image request.');
+  requests[1].resolve();
+  await secondOpen;
+  assert.equal(readiness.rendered, 2);
+  assert.equal(readiness.decoded.get(0).image, originalImage);
+  assert.equal(thumbnail.style.visibility, 'hidden', 'The source transfers only after current decoding succeeds.');
+}
+
+// Refresh the successful fallback itself, without reverting to its failed
+// original encoding or allocating a replacement node.
+const fallbackImage = await lifecycle.load(0);
+const beforeRefresh = attempts.length;
+assert.equal(await lifecycle.load(0, true), fallbackImage);
+assert.deepEqual(attempts.slice(beforeRefresh), ['photo-0.jpg']);
+assert.equal(fallbackImage.src, 'photo-0.jpg');
+
+// An older failed readiness check must not change the source or remove the
+// entry now owned by a newer tap, even when both checks share one Image.
+{
+  const requests = [], sourceWrites = [];
+  const racing = {
+    photographs: [{ src: 'photo.webp', fallbackSrc: 'photo.jpg', image: { getAttribute: () => 'photo.webp' } }],
+    decoded: new Map(),
+    Image: class {
+      set src(value) { this.currentSource = value; sourceWrites.push(value); }
+      get src() { return this.currentSource; }
+      getAttribute(name) { return this[name]; }
+      decode() { return new Promise((resolve, reject) => requests.push({ resolve, reject })); }
+    }
+  };
+  vm.createContext(racing);
+  vm.runInContext(loadSource, racing);
+  const preload = racing.load(0);
+  requests[0].resolve();
+  const image = await preload;
+  const older = racing.load(0, true);
+  const newer = racing.load(0, true);
+  const newestEntry = racing.decoded.get(0);
+  requests[2].resolve();
+  assert.equal(await newer, image);
+  requests[1].reject(new Error('superseded decode'));
+  assert.equal(await older, null);
+  assert.equal(racing.decoded.get(0), newestEntry, 'The old rejection cannot evict the current readiness entry.');
+  assert.deepEqual(sourceWrites, ['photo.webp'], 'The old rejection cannot replace the new image with a fallback request.');
+  assert.equal(requests.length, 3, 'Superseded failures cannot start another decode.');
+}
 
 const wheelSource = source.match(/  function handleWheel\(event\) \{[\s\S]*?\n  \}/)[0];
 const wheel = { closing: true, dialog: { open: true }, wheelGuard: false,
