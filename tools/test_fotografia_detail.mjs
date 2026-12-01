@@ -64,11 +64,12 @@ assert.equal(context.pointer, null, 'A new photo tap does not begin a gesture on
 {
   const gallerySource = await fs.readFile(new URL('../public/js/fotografia.js', import.meta.url), 'utf8');
   const ensure = gallerySource.match(/  function ensurePhotoVisible\([^)]*\) \{[\s\S]*?\n  \}/)[0];
+  const measurePhoto = gallerySource.match(/  function measurePhoto\(index\) \{[\s\S]*?\n  \}/)[0];
   const prepare = source.match(/  function prepareGallery\(index\) \{[\s\S]*?\n  \}/)?.[0] || '';
   const begin = source.match(/  function beginGesture\([^)]*\) \{[\s\S]*?\n  \}/)[0];
   const scrolls = [];
   const gesture = {
-    closing: false, opening: false, pointer: null, selected: 1, origin: { index: 0 }, viewport: 844, frame: 0,
+    closing: false, opening: false, pointer: null, selected: 1, origin: { index: 0 }, viewport: 844, frame: 0, scrollTimeline: false,
     position: { value: 1, target: 1, velocity: 0 }, zoom: { value: 1, target: 1, velocity: 0 },
     pullX: spring(0), y: spring(0), shade: spring(1), press: spring(1), fade: spring(1),
     window: { scrollY: 200, scrollTo({ top }) { this.scrollY = top; scrolls.push(top); } },
@@ -91,7 +92,7 @@ assert.equal(context.pointer, null, 'A new photo tap does not begin a gesture on
   gesture.panels = new Map([[1, { print: { getBoundingClientRect: visibleBox } }]]);
   const originalBox = visibleBox();
   vm.createContext(gesture);
-  vm.runInContext(ensure + '\n' + prepare + '\n' + begin + '\n' + pointerDown, gesture);
+  vm.runInContext(measurePhoto + '\n' + ensure + '\n' + prepare + '\n' + begin + '\n' + pointerDown, gesture);
   gesture.down({ target: { closest: () => null }, isPrimary: true, button: 0,
     clientX: 195, clientY: 300, timeStamp: 0, pointerId: 1, pointerType: 'touch', preventDefault() {} });
   assert.equal(scrolls.length, 1, 'The offscreen destination scrolls on pointerdown, before a pull or release.');
@@ -128,6 +129,7 @@ const openingContext = {
   cancelAnimationFrame() {}, clearOpeningTint() {}, releaseOpening() {}, restoreReturn() {},
   handoff() { openingContext.handoffs = (openingContext.handoffs || 0) + 1; }, beforeOpen() {}, cancelReturnedCaption() {},
   load(index) { return new Promise(resolve => pending.set(index, resolve)); },
+  measurePhoto(index) { return openingContext.photographs[index].image.getBoundingClientRect(); },
   reset(state, value) { state.value = state.target = value; state.velocity = 0; },
   reveal() {}, describe() {}, measure() {}, fadeOpeningTint() {}, wake() {}, presentDialog() {},
   resumeClosing(fresh) { openingContext.resumed = fresh; },
@@ -183,6 +185,50 @@ pending.get(0)({});
 await pendingFresh;
 assert.equal(openingContext.rendered, 2, 'The last fresh tap wins even when the first decode finishes later.');
 openingContext.dialog.open = true;
+
+// The very first opening after a scroll uses the current parallax position,
+// even if decoding spans another scroll and the DOM retains its old sample.
+{
+  const gallerySource = await fs.readFile(new URL('../public/js/fotografia.js', import.meta.url), 'utf8');
+  const geometry = ['measurePhoto', 'driftAt'].map(name =>
+    gallerySource.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))[0]).join('\n');
+  let finishDecode, transferredPress = false;
+  const photo = { y: 1000, width: 250, height: 180, speed: .14, range: 220, upward: true, nativeParallax: true };
+  const firstOpening = {
+    ...openingContext, photographs: [photo], panels: new Map(),
+    dialog: { open: false, dataset: {}, style: {} }, closing: false, opening: false, selected: -1, openVersion: 0,
+    frame: 0, scrollTimeline: true, roomTop: 300, viewport: 844,
+    window: { scrollY: 500, scrollTo() { throw new Error('Opening measurement must not reposition the gallery.'); } },
+    clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
+    load() { return new Promise(resolve => { finishDecode = resolve; }); },
+    pressFeedback: { take() { transferredPress = true; return { value: .975, velocity: -.12 }; } },
+    presentDialog() { firstOpening.dialog.open = true; firstOpening.dialog.style.top = firstOpening.window.scrollY + 'px'; },
+    render() { firstOpening.firstFrame = { ...firstOpening.origin.rect }; }
+  };
+  for (const name of ['position', 'zoom', 'pullX', 'y', 'shade', 'press', 'fade', 'ink', 'caption']) firstOpening[name] = spring(0);
+  vm.createContext(firstOpening);
+  vm.runInContext(geometry + '\n' + openSource, firstOpening);
+  const oldDrift = firstOpening.driftAt(photo, 400);
+  const staleBox = () => {
+    assert.equal(transferredPress, true, 'Measure after transferring the visible press scale.');
+    const top = firstOpening.roomTop + photo.y + oldDrift - firstOpening.window.scrollY;
+    return { top, bottom: top + 180, left: 24, right: 274, width: 250, height: 180 };
+  };
+  photo.image = { getBoundingClientRect: staleBox };
+  photo.print = { ...simpleElement(), getBoundingClientRect: staleBox };
+  const opening = firstOpening.open(0, { keyboard: false });
+  assert.equal(firstOpening.firstFrame, undefined, 'The source stays in the gallery while the first image decodes.');
+  firstOpening.window.scrollY = 700;
+  finishDecode({});
+  await opening;
+  const expectedTop = firstOpening.roomTop + photo.y + firstOpening.driftAt(photo, 700) - 700;
+  assert.equal(firstOpening.firstFrame.top, expectedTop, 'The FIRST opening uses the latest scroll, not the old DOM animation sample.');
+  assert.notEqual(firstOpening.firstFrame.top, staleBox().top);
+  assert.equal(firstOpening.firstFrame.bottom, expectedTop + 180);
+  assert.equal(firstOpening.firstFrame.left, 24);
+  assert.equal(firstOpening.firstFrame.width, 250);
+  assert.equal(firstOpening.dialog.style.top, '700px', 'Thumbnail geometry and lightbox anchoring use the same scroll position.');
+}
 
 // Return starts on the first closing frame, rather than after dialog.close().
 function captionElement() {
@@ -1086,6 +1132,7 @@ assert.equal((await lifecycle.load(2)).src, 'photo-2.jpg');
     wheelSwipe: { reset() {} }, trackpad: { reset() {} }, wheelGuard: false, background: 'white',
     cancelAnimationFrame() {}, clearOpeningTint() {}, releaseOpening() {}, beforeOpen() {},
     releaseWheelListener() {}, reveal() {}, describe() {}, measure() {}, fadeOpeningTint() {}, wake() {},
+    measurePhoto() { return thumbnail.getBoundingClientRect(); },
     reset(state, value) { state.value = state.target = value; state.velocity = 0; },
     presentDialog() { readiness.dialog.open = true; },
     handoff() { thumbnail.style.visibility = ''; readiness.source = null; },

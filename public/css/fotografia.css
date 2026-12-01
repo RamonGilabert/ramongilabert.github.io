@@ -172,7 +172,11 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
 .detail-stage { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: none; outline: none; }
 .detail[open] .detail-stage { overscroll-behavior: contain; }
 .detail-stage::-webkit-scrollbar { display: none; }
-.detail-stage.is-native { scroll-snap-type: x mandatory; }
+.detail-stage.is-native { overflow-x: auto; scroll-snap-type: x mandatory; }
+/* On touch-only devices the spring owns scrollLeft. Paint its offset with
+   the image; fine pointers retain their native scroller before any wheel input. */
+@media (any-pointer: coarse) { .detail-stage { overflow-x: hidden; } }
+@media (any-pointer: fine) { .detail-stage { overflow-x: auto; } }
 .detail-track { position: relative; height: 100%; }
 .detail-slot { position: absolute; top: 0; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
 .detail-panel { position: absolute; inset: 0; pointer-events: none; will-change: transform; }

@@ -2,7 +2,7 @@
 // Native scrolling. No animation dependencies. All geometry is cached on layout.
 import { connectPhotoSharing } from './fotografia-sharing.js?v=91';
 import { settle, transitionPlans } from './fotografia-motion.js?v=49';
-import { createDetail } from './fotografia-detail.js?v=96';
+import { createDetail } from './fotografia-detail.js?v=97';
 import { createThumbnailLoader } from './fotografia-images.js?v=92';
 import { connectPhotoInput } from './fotografia-input.js?v=93';
 import { develop } from './photographic.js?v=47';
@@ -32,7 +32,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
   const touchInput = window.matchMedia('(any-pointer: coarse)');
   const scrollTimeline = CSS.supports('animation-timeline: scroll(root block)') && CSS.supports('animation-range: 0px 1px');
   const photographs = [];
-  const detail = createDetail(photographs, reducedMotion, stopAnimations, ensurePhotoVisible);
+  const detail = createDetail(photographs, reducedMotion, stopAnimations, ensurePhotoVisible, measurePhoto);
   const places = [];
   const columns = [0, 6, 3, 8, 1, 6, 0, 5, 8, 2, 7, 1, 9, 6];
   const mobileLayouts = [
@@ -612,26 +612,35 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
     if (rearranging) { stopAnimations(); requestFrame(); }
   }
 
-  function ensurePhotoVisible(index, reveal = false) {
-    const photo = photographs[index];
-    const box = photo.image.getBoundingClientRect();
-    // Native parallax may still report its position before the last scroll.
-    // Decide visibility and the return destination from the same geometry.
-    const top = photo.nativeParallax ? roomTop + photo.y + driftAt(photo, window.scrollY) - window.scrollY : box.top;
-    const visibleHeight = window.visualViewport?.height || window.innerHeight || viewport;
-    if (reveal ? top < 0 || top + box.height > visibleHeight : top + box.height <= 0 || top >= visibleHeight) {
-      window.scrollTo({ top: Math.max(0, scrollFor(photo, visibleHeight * .5)), behavior: 'instant' });
+  function measurePhoto(index) {
+    // A tap may arrive before the queued JS parallax frame. Paint that same
+    // scroll position before reading the thumbnail's presentation geometry.
+    if (!scrollTimeline && frame) {
       cancelAnimationFrame(frame);
       draw();
     }
-    if (photo.nativeParallax) {
-      // Scroll timelines update on the next rendering step. After scrollTo(),
-      // use the same cached geometry now rather than a stale animated DOM rect.
-      const top = roomTop + photo.y + driftAt(photo, window.scrollY) - window.scrollY;
-      return { top, bottom: top + box.height, left: box.left, right: box.right,
-        width: box.width, height: box.height };
+    const photo = photographs[index];
+    const box = photo.image.getBoundingClientRect();
+    if (!photo.nativeParallax) return box;
+    // Scroll timelines sample during rendering. Opening and returning must
+    // use the current scroll, even if the DOM still reports the previous one.
+    const scroll = window.scrollY;
+    const top = roomTop + photo.y + driftAt(photo, scroll) - scroll;
+    return { top, bottom: top + box.height, left: box.left, right: box.right,
+      width: box.width, height: box.height };
+  }
+
+  function ensurePhotoVisible(index, reveal = false) {
+    const photo = photographs[index];
+    const box = measurePhoto(index);
+    const visibleHeight = window.visualViewport?.height || window.innerHeight || viewport;
+    if (reveal ? box.top < 0 || box.top + box.height > visibleHeight : box.top + box.height <= 0 || box.top >= visibleHeight) {
+      window.scrollTo({ top: Math.max(0, scrollFor(photo, visibleHeight * .5)), behavior: 'instant' });
+      cancelAnimationFrame(frame);
+      draw();
+      return measurePhoto(index);
     }
-    return photo.image.getBoundingClientRect();
+    return box;
   }
 
   gridButton.addEventListener('click', toggleGrid);

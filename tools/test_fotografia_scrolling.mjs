@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { followingTop, parallaxRange, mobileSpeeds } from '../public/js/fotografia-layout.js';
 
 const source = await fs.readFile(new URL('../public/js/fotografia.js', import.meta.url), 'utf8');
-const functions = ['layout', 'paintIntroduction', 'paint', 'requestFrame', 'scrollFrame', 'driftAt', 'scrollFor', 'draw'].map(name => {
+const functions = ['layout', 'paintIntroduction', 'paint', 'requestFrame', 'scrollFrame', 'driftAt', 'scrollFor', 'draw', 'measurePhoto'].map(name => {
   const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
   assert.ok(body, name);
   return body;
@@ -35,7 +35,8 @@ function fixture(width, touch, timelines = true) {
     clamp: (value, min, max) => Math.max(min, Math.min(max, value)), followingTop, parallaxRange,
     wrapIntroduction() { context.layouts = (context.layouts || 0) + 1; },
     stopAnimations() { context.cancellations = (context.cancellations || 0) + 1; },
-    requestAnimationFrame(callback) { frames.set(1, callback); return 1; }
+    requestAnimationFrame(callback) { frames.set(1, callback); return 1; },
+    cancelAnimationFrame(id) { frames.delete(id); }
   };
   vm.createContext(context);
   vm.runInContext(functions + '\n' + resize, context);
@@ -106,6 +107,40 @@ for (const width of [320, 390, 744, 834, 1024, 1194, 1366]) {
   older.reducedMotion.matches = true;
   older.scrollFrame();
   assert.equal(older.frames.size, 0, 'Reduced motion still skips touch parallax.');
+}
+
+// A tap can run before either scroll-driven implementation paints its latest
+// frame. Measurement must catch up without moving the page or changing layout.
+for (const timelines of [true, false]) {
+  const gallery = fixture(390, true, timelines);
+  const photo = gallery.photographs[1];
+  photo.image.getBoundingClientRect = () => {
+    const top = gallery.roomTop + photo.y + photo.drift - gallery.window.scrollY;
+    return { top, bottom: top + photo.height, left: 40 + photo.x, right: 40 + photo.x + photo.width,
+      width: photo.width, height: photo.height };
+  };
+  gallery.window.scrollTo = () => { throw new Error('Measuring a photograph cannot scroll the gallery.'); };
+  gallery.room.getBoundingClientRect = () => { throw new Error('Measurement must reuse the existing gallery layout.'); };
+  const oldTransform = photo.element.style.transform;
+  gallery.window.scrollY = 350;
+  gallery.scrollFrame();
+  const stale = photo.image.getBoundingClientRect();
+  assert.equal(gallery.frames.size, timelines ? 0 : 1);
+  const expectedTop = gallery.roomTop + photo.y + gallery.driftAt(photo, 350) - 350;
+  const measured = gallery.measurePhoto(1);
+  assert.equal(measured.top, expectedTop, 'Opening geometry follows the latest scroll before the pending render step.');
+  assert.notEqual(measured.top, stale.top);
+  assert.equal(measured.bottom, expectedTop + photo.height);
+  assert.equal(measured.left, stale.left);
+  assert.equal(measured.width, stale.width);
+  assert.equal(measured.height, stale.height);
+  assert.equal(gallery.frames.size, 0, 'Measurement consumes a pending JS draw without adding an animation frame.');
+  assert.equal(gallery.window.scrollY, 350);
+  if (timelines) assert.equal(photo.element.style.transform, oldTransform, 'Native parallax stays owned by its scroll timeline.');
+  else {
+    assert.notEqual(photo.element.style.transform, oldTransform, 'The pending fallback paint completes before the rectangle is read.');
+    assert.equal(photo.drift, gallery.driftAt(photo, 350));
+  }
 }
 
 // Measure the actual gallery functions and the CSS endpoints they produce.

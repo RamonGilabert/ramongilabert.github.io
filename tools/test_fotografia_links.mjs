@@ -6,8 +6,10 @@ import { connectPhotoLinks } from '../public/js/fotografia-links.js';
 const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
 const source = await fs.readFile(new URL('../public/js/fotografia.js', import.meta.url), 'utf8');
 const ensureSource = source.match(/  function ensurePhotoVisible\([^)]*\) \{[\s\S]*?\n  \}/)?.[0];
+const measureSource = source.match(/  function measurePhoto\(index\) \{[\s\S]*?\n  \}/)?.[0];
 assert.ok(ensureSource, 'Gallery provides the detail return callback.');
-assert.match(source, /createDetail\(photographs, reducedMotion, stopAnimations, ensurePhotoVisible\)/);
+assert.ok(measureSource, 'Opening and returning share a current-scroll measurement.');
+assert.match(source, /createDetail\(photographs, reducedMotion, stopAnimations, ensurePhotoVisible, measurePhoto\)/);
 
 // Exercise the actual callback with a real parallax coordinate calculation.
 for (const speed of [0, .06, .16, .22, .32]) {
@@ -23,14 +25,14 @@ for (const speed of [0, .06, .16, .22, .32]) {
     return { top, bottom: top + photo.height, height: photo.height };
   };
   photo.image = { getBoundingClientRect: rect };
-  const context = { photographs: [photo], viewport, window, frame: 3,
+  const context = { photographs: [photo], viewport, window, frame: 3, scrollTimeline: false,
     scrollFor: (p, screenCenter) => roomTop + p.y + p.height / 2 - (screenCenter - viewport / 2 * p.speed) / (1 - p.speed),
-    cancelAnimationFrame() {}, draw() { draws++; paintedScroll = window.scrollY; } };
+    cancelAnimationFrame() {}, draw() { context.frame = 0; draws++; paintedScroll = window.scrollY; } };
   vm.createContext(context);
-  vm.runInContext(ensureSource + '\nthis.ensure = ensurePhotoVisible;', context);
+  vm.runInContext(measureSource + '\n' + ensureSource + '\nthis.ensure = ensurePhotoVisible;', context);
   const returned = context.ensure(0);
   assert.equal(scrolls.length, 1);
-  assert.equal(draws, 1, 'Geometry is painted synchronously after scrolling.');
+  assert.equal(draws, 2, 'Flush pending geometry before measuring, then paint the repositioned destination.');
   assert.ok(returned.top >= 0 && returned.bottom <= viewport);
   context.ensure(0);
   assert.equal(scrolls.length, 1, 'Visible photos do not change scroll.');
@@ -49,12 +51,12 @@ for (const speed of [0, .06, .16, .22, .32]) {
   const stale = { top: 2450, bottom: 2650, left: 24, right: 324, width: 300, height: 200 };
   photo.image = { getBoundingClientRect: () => stale };
   const window = { scrollY: 0, scrollTo({ top }) { this.scrollY = top; } };
-  const context = { photographs: [photo], viewport, roomTop, window, frame: 0,
+  const context = { photographs: [photo], viewport, roomTop, window, frame: 0, scrollTimeline: true,
     scrollFor: (p, center) => roomTop + p.y + p.height / 2 - (center - viewport / 2 * p.speed) / (1 - p.speed),
     driftAt: (p, scroll) => Math.max(-p.range, Math.min(p.range, (scroll + viewport / 2 - roomTop - p.y - p.height / 2) * p.speed)),
     cancelAnimationFrame() {}, draw() {} };
   vm.createContext(context);
-  vm.runInContext(ensureSource + '\nthis.ensure = ensurePhotoVisible;', context);
+  vm.runInContext(measureSource + '\n' + ensureSource + '\nthis.ensure = ensurePhotoVisible;', context);
   const destination = context.ensure(0);
   assert.equal(destination.top, (viewport - photo.height) / 2);
   assert.equal(destination.bottom, destination.top + stale.height);
@@ -73,13 +75,13 @@ for (const speed of [0, .06, .16, .22, .32]) {
     upward: true, nativeParallax: true };
   let box = { top: 300, bottom: 520, left: 24, right: 324, width: 300, height: 220 };
   photo.image = { getBoundingClientRect: () => box };
-  const context = { photographs: [photo], roomTop: 350, viewport: 844, frame: 0,
+  const context = { photographs: [photo], roomTop: 350, viewport: 844, frame: 0, scrollTimeline: true,
     window: { scrollY: 0, innerHeight: 844, visualViewport: { height: 724 },
       scrollTo({ top }) { this.scrollY = top; scrolls.push(top); } },
     clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
     cancelAnimationFrame() {}, draw() {} };
   vm.createContext(context);
-  vm.runInContext(functions + '\n' + ensureSource, context);
+  vm.runInContext(functions + '\n' + measureSource + '\n' + ensureSource, context);
   let returned = context.ensurePhotoVisible(0);
   assert.equal(scrolls.length, 1, 'An obsolete visible rect cannot strand the selected thumbnail offscreen.');
   assert.ok(returned.top > 0 && returned.bottom < 724, 'Use the visible height below the expanded Safari toolbar.');

@@ -6,7 +6,7 @@ import { printPurchaseURL } from './contact.js?v=94';
 
 // One spring loop owns the photograph and its presentation. Browsers without
 // wheel momentum phases can fall back to their native horizontal scroller.
-export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhotoVisible) {
+export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhotoVisible, measurePhoto) {
   const dialog = document.querySelector('.detail');
   const stage = dialog.querySelector('.detail-stage');
   const backdrop = dialog.querySelector('.detail-background');
@@ -529,7 +529,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     exposureIndex = index;
     exposureRed = 1;
     const pressed = pressFeedback.take(opener);
-    origin = { index: index, rect: opener.getBoundingClientRect() };
+    origin = { index: index, rect: measurePhoto(index) };
     reset(position, index); reset(pullX, 0); reset(y, 0); reset(press, reducedMotion.matches ? 1 : pressed.value);
     press.velocity = reducedMotion.matches ? 0 : pressed.velocity;
     press.target = 1;
