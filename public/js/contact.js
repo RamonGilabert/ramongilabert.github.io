@@ -9,6 +9,14 @@ export function encryptCorreu(name) {
   });
 }
 
+export function printPurchaseURL(photo, details) {
+  const listing = ['Photograph ' + photo.number, ...details,
+    'https://gilabert.design/fotografia/' + photo.number].filter(Boolean).join('\r\n');
+  const subject = 'Purchase Print — ' + (photo.location || 'Photograph ' + photo.number);
+  const body = "I'd like to purchase this print.\r\n\r\n" + listing;
+  return decode('znvygb:enzba@tvynoreg.qrfvta') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+}
+
 function decode(letters) {
   return letters.replace(/[a-zA-Z]/g, function(c) {
     return String.fromCharCode((c <= 'Z' ? 90 : 122)

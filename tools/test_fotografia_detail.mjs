@@ -798,7 +798,9 @@ for (const top of [0, 100, -30]) {
 const keySource = source.match(/  document.addEventListener\('keydown', function\(event\) \{[\s\S]*?\n  \}\);/)?.[0];
 assert.ok(keySource);
 const keyboard = { dialog: { open: true }, opening: false, closing: false,
-  close: { focus(options) { keyboard.focusOptions = options; } },
+  close: { focus(options) { keyboard.focusOptions = options; keyboard.document.activeElement = this; } },
+  purchase: { focus(options) { keyboard.focusOptions = options; keyboard.document.activeElement = this; } },
+  info: { inert: true },
   dismiss(interruptible) { keyboard.dismissed = { interruptible }; },
   document: { addEventListener(type, listener) { keyboard.press = listener; } } };
 vm.createContext(keyboard);
@@ -825,9 +827,17 @@ assert.equal(inputSpace.prevented, false, 'Editable controls retain their native
 for (const shiftKey of [false, true]) {
   const tab = { ...keyEvent('Tab'), shiftKey };
   keyboard.press(tab);
-  assert.equal(tab.prevented, true, 'Tab and Shift+Tab stay on the only lightbox control.');
+  assert.equal(tab.prevented, true, 'Hidden purchase controls stay out of the tab order.');
   assert.equal(keyboard.focusOptions.preventScroll, true);
 }
+keyboard.info.inert = false;
+keyboard.document.activeElement = keyboard.close;
+keyboard.press(keyEvent('Tab'));
+assert.equal(keyboard.document.activeElement, keyboard.purchase, 'Tab reaches Purchase Print when the photo details are visible.');
+keyboard.press(keyEvent('Tab'));
+assert.equal(keyboard.document.activeElement, keyboard.close, 'Tab wraps back to Close.');
+keyboard.press({ ...keyEvent('Tab'), shiftKey: true });
+assert.equal(keyboard.document.activeElement, keyboard.purchase, 'Shift+Tab wraps back to Purchase Print.');
 const escape = keyEvent('Escape');
 keyboard.press(escape);
 assert.equal(escape.prevented, true);

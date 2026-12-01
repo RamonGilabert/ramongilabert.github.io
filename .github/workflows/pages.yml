@@ -23,6 +23,7 @@ jobs:
         run: |
           python3 tools/generate_photo_routes.py --check
           python3 tools/test_photo_metadata.py
+          python3 tools/test_photography_export.py
       - name: Check gallery interactions
         run: |
           node --check public/js/fotografia-detail.js

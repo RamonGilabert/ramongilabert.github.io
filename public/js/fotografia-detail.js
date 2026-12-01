@@ -2,6 +2,7 @@ import { advanceSpring, swipeTarget, createDismissGesture, createWheelSwipe, cre
 import { createExposure } from './photographic.js?v=47';
 import { settings, pressFeedback } from './site.js?v=70';
 import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=2';
+import { printPurchaseURL } from './contact.js?v=94';
 
 // One spring loop owns the photograph and its presentation. Browsers without
 // wheel momentum phases can fall back to their native horizontal scroller.
@@ -14,6 +15,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   const camera = dialog.querySelector('.detail-camera');
   const close = dialog.querySelector('.detail-close');
   const info = dialog.querySelector('.detail-info');
+  const purchase = dialog.querySelector('.detail-purchase');
   const gallery = document.querySelector('.photographs');
   const status = dialog.querySelector('.detail-status');
   const announcement = document.querySelector('.announcement');
@@ -290,6 +292,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     place.textContent = photo.caption.querySelector('.place-name').textContent;
     coordinates.textContent = photo.caption.querySelector('.coordinates').textContent;
     camera.textContent = photo.caption.querySelector('.camera').textContent;
+    purchase.href = printPurchaseURL(photo, [place.textContent, coordinates.textContent, camera.textContent]);
   }
 
   function select(index) {
@@ -418,6 +421,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     track.style.opacity = fade.value;
     close.style.opacity = ink.value;
     info.style.opacity = caption.value;
+    info.inert = caption.value < .5 || caption.target === 0;
     info.style.transform = pointer?.axis === 'y' || closing && returning || !browsing && (y.value !== 0 || pullX.value !== 0) ?
       'translate3d(' + pullX.value + 'px,' + y.value + 'px,0)' : '';
     if (progress === 1) revealStarted = -1;
@@ -943,11 +947,15 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       dismiss(false);
       return;
     }
-    // Close is the only tab stop. Keep keyboard focus in the active lightbox
+    // Keep keyboard focus on the available controls in the active lightbox
     // without promoting the dialog into Safari's viewport-sized top layer.
     if (key === 'tab' && dialog.open && !closing) {
       event.preventDefault();
-      close.focus({ preventScroll: true });
+      const controls = info.inert ? [close] : [close, purchase];
+      const current = controls.indexOf(document.activeElement);
+      const next = current < 0 ? (event.shiftKey ? controls.length - 1 : 0) :
+        (current + (event.shiftKey ? -1 : 1) + controls.length) % controls.length;
+      controls[next].focus({ preventScroll: true });
       return;
     }
     // The dialog handles touch and wheel input. Stop keyboard page scrolling
