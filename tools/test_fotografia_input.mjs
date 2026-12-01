@@ -31,8 +31,8 @@ function setup(scrollEnd = true) {
 {
   const test = setup();
   test.send('pointerdown');
-  assert.deepEqual(test.preloaded, [0]);
-  assert.equal(test.opened.length, 0, 'Finger-down only presses and preloads; it does not open.');
+  assert.deepEqual(test.preloaded, [], 'A finger landing on a print must not decode a lightbox image.');
+  assert.equal(test.opened.length, 0, 'Touch press waits for release to open.');
   assert.equal(test.prints[0].capture, 1, 'The permanent thumbnail owns the touch across the handoff.');
   test.send('pointerup');
   assert.deepEqual(test.opened, [{ index: 0, keyboard: false }], 'A completed tap does not depend on a later click.');
@@ -70,6 +70,7 @@ for (const cancel of ['move', 'release-move', 'pointercancel', 'lostpointercaptu
   const up = test.send('pointerup', 0, cancel === 'release-move' ? { clientY: 425 } : {});
   test.send('click');
   assert.equal(test.opened.length, 0, cancel + ' must not open a photograph.');
+  assert.deepEqual(test.preloaded, [], cancel + ' must not preload a full-size image.');
   assert.equal(up.defaultPrevented, false, 'Touch handling never blocks native scrolling or zoom.');
   test.send('pointerdown'); test.send('pointerup');
   assert.equal(test.opened.length, 1, 'A cancelled gesture cannot swallow the next valid tap.');
@@ -130,6 +131,7 @@ for (const reportsEnd of [true, false]) {
   assert.equal(test.opened.at(-1).keyboard, true);
   test.send('pointerdown', 1, { pointerType: 'mouse' });
   test.send('pointerup', 1, { pointerType: 'mouse' });
+  assert.deepEqual(test.preloaded, [1], 'Mouse input still preloads the print on press.');
   assert.equal(test.opened.length, 2, 'Mouse opens on click, not pointerup.');
   test.send('click', 1, { pointerType: 'mouse' });
   assert.equal(test.opened.at(-1).index, 1);

@@ -154,6 +154,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     dialog.style.top = window.scrollY + 'px';
     dialog.classList.remove('is-closing');
     dialog.open = true;
+    window.addEventListener('wheel', handleWheel, { capture: true, passive: false });
     dialog.setAttribute('aria-modal', 'true');
     pageContent.forEach(element => { element.inert = true; });
   }
@@ -172,6 +173,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     // Release input without closing/reopening or moving the visual layer
     // between the browser's top layer and the scrolling document.
     dialog.classList.add('is-closing');
+    releaseWheelListener();
     dialog.setAttribute('aria-modal', 'false');
     pageContent.forEach(element => { element.inert = false; });
     restoreFocus();
@@ -813,6 +815,11 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     settleVerticalWheel();
   }
 
+  function releaseWheelListener() {
+    // A wheel dismissal retains its own momentum tail, even after the layer closes.
+    if (!wheelGuard && (closing || !dialog.open)) window.removeEventListener('wheel', handleWheel, true);
+  }
+
   function finishWheel() {
     clearTimeout(wheelTimer);
     wheelTimer = 0;
@@ -820,12 +827,13 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (landing && dialog.open && !closing && !pointer) scrollToPhoto(landing.target);
     settleWheel();
     wheelGuard = false;
+    releaseWheelListener();
     trackpad.reset();
   }
 
   // Keep consuming the same stroke after close; its momentum belongs to the
   // detail, never to the gallery underneath. Release only when input is quiet.
-  window.addEventListener('wheel', function(event) {
+  function handleWheel(event) {
     if (document.querySelector('.shortcuts[open]')) return;
     if (event.ctrlKey || !dialog.open && !wheelGuard) return;
     if (closing && (!wheelGuard || event.momentum === false)) { finishWheel(); return; }
@@ -901,13 +909,14 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       wake();
     }
     if (action === 'dismiss') dismiss();
-  }, { capture: true, passive: false });
+  }
   close.addEventListener('click', () => dismiss(false));
   dialog.addEventListener('cancel', function(event) { event.preventDefault(); dismiss(false); });
   function finishClose() {
     // Finish in the closing frame. The native close event arrives later and
     // must not clear a fresh tap, including one still waiting for its image.
     if (dialog.open || opening || selected < 0) return;
+    releaseWheelListener();
     dialog.removeAttribute('aria-modal');
     pageContent.forEach(element => { element.inert = false; });
     cancelAnimationFrame(frame); frame = 0;

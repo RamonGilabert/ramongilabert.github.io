@@ -174,6 +174,26 @@ const transforms = desktop.photographs.map(photo => photo.element.style.transfor
 desktop.window.scrollY = 250;
 desktop.scrollFrame(); desktop.flush();
 assert.deepEqual(desktop.photographs.map(photo => photo.element.style.transform), transforms);
+// A native-timeline frame only needs the head photograph of each location.
+const markers = [0, 2, 4];
+desktop.places = markers.map(index => ({ index, button: { setAttribute() {}, removeAttribute() {} } }));
+let sampled = [];
+const driftAt = desktop.driftAt;
+desktop.driftAt = (photo, scroll) => {
+  sampled.push(desktop.photographs.indexOf(photo));
+  return driftAt(photo, scroll);
+};
+for (const scroll of [0, 1000, 2000, 4000, 200]) {
+  const expected = markers.reduce((current, photoIndex, placeIndex) => {
+    const photo = desktop.photographs[photoIndex];
+    return desktop.roomTop + photo.y + driftAt(photo, scroll) <= scroll + desktop.viewport / 2 ? placeIndex : current;
+  }, 0);
+  sampled = [];
+  desktop.window.scrollY = scroll;
+  desktop.scrollFrame(); desktop.flush();
+  assert.deepEqual(sampled, markers, 'Native parallax skips every photograph outside the location index.');
+  assert.equal(desktop.activePlace, expected, 'The location rail follows the same photograph in both directions.');
+}
 desktop.window.innerHeight = 900;
 desktop.resize();
 assert.equal(desktop.layouts, 2, 'Desktop window resizing still updates the layout.');

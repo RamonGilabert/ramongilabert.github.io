@@ -871,7 +871,7 @@ assert.equal(touchMove(), false, 'The closed dialog does not capture scrolling.'
 
 // The lightbox never enters Safari's top layer or creates its fixed backdrop.
 // Dismissal keeps the same visual layer open and releases page input immediately.
-const lifecycleSources = ['presentDialog', 'releaseDialog', 'finishClose'].map(name => {
+const lifecycleSources = ['presentDialog', 'releaseDialog', 'finishClose', 'releaseWheelListener'].map(name => {
   const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
   assert.ok(body, name);
   return body;
@@ -882,6 +882,7 @@ const layerClasses = new Set();
 const queuedCloses = [];
 const lifecycle = {
   pageContent: [{ inert: false }, { inert: false }],
+  closing: false, wheelGuard: false, handleWheel() {},
   dialog: { open: false, attributes: {}, style: { top: '421px' },
     classList: { add(name) { layerClasses.add(name); }, remove(name) { layerClasses.delete(name); } },
     setAttribute(name, value) { this.attributes[name] = value; },
@@ -892,7 +893,16 @@ const lifecycle = {
   document: { get documentElement() {
     throw new Error('The lightbox must not change the root scroll view during presentation or dismissal.');
   } },
-  window: { scrollY: 421, scrollTo() { throw new Error('Dismissal must not reset page scroll.'); } },
+  window: { scrollY: 421,
+    addEventListener(type, listener, options) {
+      assert.equal(type, 'wheel'); assert.equal(options.passive, false); assert.equal(options.capture, true);
+      this.wheel = listener;
+    },
+    removeEventListener(type, listener, capture) {
+      assert.equal(type, 'wheel'); assert.equal(capture, true);
+      if (this.wheel === listener) delete this.wheel;
+    },
+    scrollTo() { throw new Error('Dismissal must not reset page scroll.'); } },
   restoreFocus() {},
   cancelAnimationFrame() { throw new Error('Releasing modality must not cancel the return animation.'); }
 };
@@ -902,13 +912,26 @@ lifecycle.presentDialog();
 assert.equal(lifecycle.dialog.open, true);
 assert.equal(lifecycle.dialog.attributes['aria-modal'], 'true');
 assert.ok(lifecycle.pageContent.every(element => element.inert), 'The gallery is inaccessible while the lightbox is active.');
+assert.equal(lifecycle.window.wheel, lifecycle.handleWheel);
+lifecycle.closing = true;
 lifecycle.releaseDialog();
+assert.equal(lifecycle.window.wheel, undefined, 'A tap dismissal immediately releases ordinary wheel scrolling.');
 assert.equal(lifecycle.dialog.open, true);
 assert.equal(lifecycle.dialog.attributes['aria-modal'], 'false');
 assert.ok(lifecycle.pageContent.every(element => !element.inert), 'The page stops being inert at the start of dismissal.');
 assert.equal(layerClasses.has('is-closing'), true);
 assert.equal(lifecycle.window.scrollY, 421);
 assert.equal(queuedCloses.length, 0, 'Starting the return does not close and reopen the rendered dialog.');
+// With an active trackpad stroke, capture survives the return until its idle
+// boundary. A fresh opening can then register the same function again.
+lifecycle.wheelGuard = true;
+lifecycle.presentDialog();
+lifecycle.releaseDialog();
+assert.equal(lifecycle.window.wheel, lifecycle.handleWheel);
+lifecycle.wheelGuard = false;
+lifecycle.releaseWheelListener();
+assert.equal(lifecycle.window.wheel, undefined);
+lifecycle.closing = false;
 lifecycle.window.scrollY = 521;
 lifecycle.presentDialog();
 assert.equal(lifecycle.dialog.style.top, '521px', 'Reopening anchors at the current page position.');
@@ -982,16 +1005,15 @@ assert.deepEqual(attempts, ['photo-0', 'photo-0.jpg', 'photo-0', 'photo-0.jpg'])
 lifecycle.photographs[2].image.getAttribute = () => 'photo-2.jpg';
 assert.equal((await lifecycle.load(2)).src, 'photo-2.jpg');
 
-const wheelSource = source.match(/  window.addEventListener\('wheel', function\(event\) \{[\s\S]*?\n  \}, \{ capture: true, passive: false \}\);/)?.[0];
+const wheelSource = source.match(/  function handleWheel\(event\) \{[\s\S]*?\n  \}/)[0];
 const wheel = { closing: true, dialog: { open: true }, wheelGuard: false,
   document: { querySelector() { return null; } },
-  window: { addEventListener(type, callback) { wheel.input = callback; } },
   finishWheel() { wheel.wheelGuard = false; } };
 vm.createContext(wheel);
 vm.runInContext(wheelSource, wheel);
 for (const momentum of [undefined, false]) {
   wheel.wheelGuard = momentum === false;
-  wheel.input({ momentum, deltaX: 0, deltaY: 80,
+  wheel.handleWheel({ momentum, deltaX: 0, deltaY: 80,
     preventDefault() { throw new Error('Fresh scrolling cannot wait for the return spring.'); } });
   assert.equal(wheel.wheelGuard, false);
 }
@@ -999,7 +1021,7 @@ for (const momentum of [undefined, false]) {
 // Run the actual wheel listener across consecutive physical/inertial phases.
 // A diagonal tail of the third sideways flick must not become a vertical pull.
 {
-  const wheelFunctions = ['reset', 'readPosition', 'stopScroll', 'scrollToPhoto', 'settleVerticalWheel', 'settleWheel', 'finishWheel']
+  const wheelFunctions = ['reset', 'readPosition', 'stopScroll', 'scrollToPhoto', 'settleVerticalWheel', 'settleWheel', 'finishWheel', 'releaseWheelListener']
     .map(name => source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))[0]).join('\n');
   const sequence = {
     dialog: { open: true }, pointer: null, closing: false, wheelGuard: false, wheelPulling: false,
@@ -1012,14 +1034,14 @@ for (const momentum of [undefined, false]) {
     frequency: () => 16, wake() {}, clearTimeout() {}, setTimeout() { return 1; },
     document: { querySelector() { return null; } },
     stage: { scrollLeft: 4 * 414, classList: { add() {}, remove() {} }, scrollTo({ left }) { this.scrollLeft = left; } },
-    window: { addEventListener(type, callback) { sequence.input = callback; } },
+    window: { removeEventListener() {} },
     dismiss() { sequence.closing = true; }, resumeClosing() { sequence.closing = false; return true; }
   };
   vm.createContext(sequence);
   vm.runInContext(wheelFunctions + '\n' + wheelSource, sequence);
   function input(dx, dy, momentum, time) {
     let prevented = false;
-    sequence.input({ deltaX: dx, deltaY: dy, deltaMode: 0, momentum, timeStamp: time,
+    sequence.handleWheel({ deltaX: dx, deltaY: dy, deltaMode: 0, momentum, timeStamp: time,
       preventDefault() { prevented = true; }, stopPropagation() {} });
     advanceSpring(sequence.position, .016, 16);
     sequence.stage.scrollLeft = sequence.position.value * sequence.stride;

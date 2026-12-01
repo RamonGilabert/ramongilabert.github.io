@@ -46,7 +46,7 @@ export function connectPhotoInput(room, photographs, detail) {
       event.stopPropagation();
       return;
     }
-    detail.preload(index);
+    // A swipe can begin on any print. Let the confirmed tap request its detail image.
     const screen = Number.isFinite(event.screenX) && Number.isFinite(event.screenY);
     touch = { id: event.pointerId, print, index, screen,
       x: screen ? event.screenX : event.clientX, y: screen ? event.screenY : event.clientY,

@@ -2,9 +2,9 @@
 // Native scrolling. No animation dependencies. All geometry is cached on layout.
 import { connectPhotoSharing } from './fotografia-sharing.js?v=91';
 import { settle, transitionPlans } from './fotografia-motion.js?v=49';
-import { createDetail } from './fotografia-detail.js?v=92';
+import { createDetail } from './fotografia-detail.js?v=93';
 import { createThumbnailLoader } from './fotografia-images.js?v=92';
-import { connectPhotoInput } from './fotografia-input.js?v=90';
+import { connectPhotoInput } from './fotografia-input.js?v=93';
 import { develop } from './photographic.js?v=47';
 import { settings, developText, arrive } from './site.js?v=70';
 import { connectPhotoLinks } from './fotografia-links.js?v=69';
@@ -373,21 +373,22 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
     frame = 0;
     const scroll = window.scrollY;
     const center = scroll + viewport * .5;
-    if (!scrollTimeline) paintIntroduction(scroll);
-
-    photographs.forEach(function(photo) {
-      const drift = driftAt(photo, scroll);
-      // Distant prints stay clamped, so only nearby transforms get written.
-      if (drift === photo.drift) return;
-      photo.drift = drift;
-      if (!photo.nativeParallax) paint(photo);
-    });
+    if (!scrollTimeline) {
+      paintIntroduction(scroll);
+      photographs.forEach(function(photo) {
+        const drift = driftAt(photo, scroll);
+        if (drift === photo.drift) return;
+        photo.drift = drift;
+        paint(photo);
+      });
+    }
 
     if (touchInput.matches || window.innerWidth <= 700) return;
     let current = 0;
     places.forEach(function(place, index) {
       const photo = photographs[place.index];
-      if (roomTop + photo.y + photo.drift <= center) current = index;
+      const drift = scrollTimeline ? driftAt(photo, scroll) : photo.drift;
+      if (roomTop + photo.y + drift <= center) current = index;
     });
     if (current !== activePlace) {
       if (places[activePlace]) places[activePlace].button.removeAttribute('aria-current');
@@ -416,8 +417,11 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
   async function enterGallery() {
     cancelDevelopment();
     const version = ++entranceVersion;
-    const nearby = photographs.filter(photo => roomTop + photo.y + photo.drift < window.scrollY + viewport + 120 &&
-      roomTop + photo.y + photo.drift + photo.height > window.scrollY - 120).sort((a, b) => a.y - b.y || a.x - b.x);
+    const scroll = window.scrollY;
+    const nearby = photographs.filter(photo => {
+      const top = roomTop + photo.y + driftAt(photo, scroll) - scroll;
+      return top < viewport + 120 && top + photo.height > -120;
+    }).sort((a, b) => a.y - b.y || a.x - b.x);
     await Promise.allSettled(nearby.map(photo => photo.image.decode()));
     if (version !== entranceVersion) return;
     if (reducedMotion.matches || settings.effect !== 'page') {
