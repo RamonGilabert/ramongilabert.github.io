@@ -15,7 +15,7 @@ def standalone_text(text):
     text = text.replace(r'\/fotografia\/', r'\/')
     text = text.replace('/fotografia/', '/')
     text = text.replace("<a class='home-return' href='../' data-page-link>Ramon Gilabert</a>",
-                        "<span class='home-return'>Ramon Gilabert</span>")
+                        "<a class='home-return' href='https://gilabert.design/' target='_blank' rel='noopener noreferrer'>Ramon Gilabert</a>")
     return text
 
 

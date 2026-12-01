@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as folder:
         assert 'href="https://gilabert.photography/' + str(photo['number']) + '"' in document
         assert 'Purchase Print</a>' in document
     document = (destination / 'public/index.html').read_text()
-    assert "<span class='home-return'>Ramon Gilabert</span>" in document
+    assert "<a class='home-return' href='https://gilabert.design/' target='_blank' rel='noopener noreferrer'>Ramon Gilabert</a>" in document
     subprocess.run(['node', '--input-type=module', '-e', '''
 import assert from 'node:assert/strict';
 import { printPurchaseURL } from './public/js/contact.js';

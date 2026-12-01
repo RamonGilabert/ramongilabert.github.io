@@ -14,6 +14,6 @@ For every gallery change:
 3. Update `source.json` in `RamonGilabert/fotografia.github.io` to the exact published source commit SHA. Its `Publish photography` workflow checks out that commit, checks the shared source, exports and commits the standalone gallery, and deploys it in the same run.
 4. Verify successful production runs for both repositories. Do not report the task complete while only one site is updated.
 
-The exporter changes only the hosting root, canonical/sharing URLs, and the homepage-return link. The photography site opens directly on the gallery, uses `/N` photo links, and shows the Ramon Gilabert credit as text. Print inquiries on both sites go to the existing `ramon@gilabert.design` address, with a listing URL on the site the visitor is using.
+The exporter changes only the hosting root, canonical/sharing URLs, and the homepage-return link. The photography site opens directly on the gallery, uses `/N` photo links, and opens the Ramon Gilabert credit at `https://gilabert.design/` in a new tab. Print inquiries on both sites go to the existing `ramon@gilabert.design` address, with a listing URL on the site the visitor is using.
 
 Ramon authorizes automatic publication of requested changes. Use Safari for any browser work.
