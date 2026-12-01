@@ -165,7 +165,7 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
 .detail-info { position: absolute; left: var(--edge); bottom: max(44px, calc(env(safe-area-inset-bottom) + 24px)); min-height: 73px; max-width: calc(100% - 2 * var(--edge)); font-size: 16px; line-height: 1.35; }
 .detail-info p { margin: 0; }
 .detail-info p + p { margin-top: 4px; }
-.detail-purchase { position: relative; display: inline-block; margin-top: 16px; pointer-events: auto; touch-action: manipulation; transition: color 180ms ease; }
+.detail-purchase { position: relative; display: block; width: fit-content; margin-top: 4px; pointer-events: auto; touch-action: manipulation; transition: color 180ms ease; }
 .detail-purchase::before { content: ''; position: absolute; inset: -12px; }
 .detail-purchase:hover { color: color-mix(in srgb, var(--detail-ink) 65%, transparent); }
 .detail-info[inert] .detail-purchase { pointer-events: none; }
