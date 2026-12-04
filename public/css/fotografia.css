@@ -154,6 +154,8 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
   inset: calc(-1 * max(env(safe-area-inset-top, 0px), 100lvh - 100svh)) 0
     calc(-1 * max(env(safe-area-inset-bottom, 0px), 100lvh - 100svh));
   background: var(--detail-paper);
+  /* Keep the animated cover on its own layer while Safari repaints the scrolled gallery. */
+  will-change: opacity;
   pointer-events: none;
   transition: background-color 200ms;
 }
