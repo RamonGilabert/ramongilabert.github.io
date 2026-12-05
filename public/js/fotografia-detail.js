@@ -172,13 +172,10 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function releaseDialog() {
-    // Release input without closing/reopening or moving the visual layer
-    // between the browser's top layer and the scrolling document.
+    // Let the page scroll during the return. Its links stay inert until the
+    // last frame, when finishClose hands the photograph back to the grid.
     dialog.classList.add('is-closing');
     releaseWheelListener();
-    dialog.setAttribute('aria-modal', 'false');
-    pageContent.forEach(element => { element.inert = false; });
-    restoreFocus();
   }
 
   function liftReturn(index) {
@@ -925,6 +922,10 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (action === 'dismiss') dismiss();
   }
   close.addEventListener('click', () => dismiss(false));
+  // The visible returning print can still be tapped to catch it mid-flight.
+  dialog.addEventListener('click', function(event) {
+    if (closing && event.button === 0 && returnPanel?.panel.print.contains(event.target)) resumeClosing(true);
+  });
   dialog.addEventListener('cancel', function(event) { event.preventDefault(); dismiss(false); });
   function finishClose() {
     // Finish in the closing frame. The native close event arrives later and
@@ -943,7 +944,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (!wheelGuard) trackpad.reset();
     panels.forEach(function(panel) { panel.exposure?.remove(); panel.element.remove(); });
     panels.clear();
-    if (dialog.contains(document.activeElement)) restoreFocus();
+    if (document.activeElement === document.body || dialog.contains(document.activeElement)) restoreFocus();
     window.dispatchEvent(new CustomEvent('photochange', { detail: { index: null } }));
   }
   dialog.addEventListener('close', finishClose);
@@ -959,8 +960,9 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     }
     // Keep keyboard focus on the available controls in the active lightbox
     // without promoting the dialog into Safari's viewport-sized top layer.
-    if (key === 'tab' && dialog.open && !closing) {
+    if (key === 'tab' && dialog.open) {
       event.preventDefault();
+      if (closing) return;
       const controls = info.inert ? [close] : [close, purchase];
       const current = controls.indexOf(document.activeElement);
       const next = current < 0 ? (event.shiftKey ? controls.length - 1 : 0) :

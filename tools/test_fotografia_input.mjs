@@ -3,6 +3,8 @@ import { connectPhotoInput } from '../public/js/fotografia-input.js';
 
 function setup(scrollEnd = true) {
   const room = new EventTarget(), window = new EventTarget();
+  room.ownerDocument = new EventTarget();
+  room.closest = selector => selector === '[inert]' && room.blocked ? room : null;
   window.scrollX = window.scrollY = 0;
   if (scrollEnd) window.onscrollend = null;
   const opened = [], preloaded = [];
@@ -20,10 +22,34 @@ function setup(scrollEnd = true) {
     Object.defineProperty(event, 'target', { value: prints[index] });
     Object.assign(event, { pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0,
       clientX: 120, clientY: 400, detail: 1 }, properties);
+    if (type === 'pointerdown') {
+      const capture = new Event(type);
+      Object.assign(capture, { isPrimary: event.isPrimary });
+      room.ownerDocument.dispatchEvent(capture);
+    }
     room.dispatchEvent(event);
     return event;
   }
   return { room, window, prints, opened, preloaded, send };
+}
+
+// A lightbox tap can generate a click on the exposed thumbnail after closing.
+// Its next genuine press is accepted even when it lands on that same photo.
+for (const pointerType of ['touch', 'mouse', 'pen']) {
+  const test = setup();
+  test.room.blocked = true;
+  const down = new Event('pointerdown');
+  Object.assign(down, { isPrimary: true, pointerType });
+  test.room.ownerDocument.dispatchEvent(down);
+  assert.equal(test.send('click', 1, { detail: 0 }).defaultPrevented, true);
+  assert.equal(test.send('click', 1, { ctrlKey: true }).defaultPrevented, true);
+  test.room.blocked = false;
+  assert.equal(test.send('click', 1, { pointerId: undefined, pointerType: undefined }).defaultPrevented, true);
+  assert.deepEqual(test.opened, []);
+  test.send('pointerdown', 1, { pointerType });
+  test.send('pointerup', 1, { pointerType });
+  test.send('click', 1, { pointerType });
+  assert.deepEqual(test.opened.map(photo => photo.index), [1]);
 }
 
 // The reported boundary: a valid touch ends after dismissal completed, but

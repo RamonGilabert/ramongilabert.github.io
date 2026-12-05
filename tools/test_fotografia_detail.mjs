@@ -48,8 +48,7 @@ assert.equal(context.pullX.target, 0);
 assert.equal(context.zoom.target, 1);
 assert.equal(context.shade.target, 1);
 
-// The closing layer does not capture a fresh swipe or reopen the old image.
-// Native gallery links now receive taps directly, without manual hit testing.
+// The stage stops taking gestures during dismissal.
 context.closing = true;
 context.pointer = null;
 context.pointerDown({ target: { closest: () => null }, isPrimary: true, button: 0,
@@ -57,6 +56,21 @@ context.pointerDown({ target: { closest: () => null }, isPrimary: true, button: 
   preventDefault() { throw new Error('A closing layer must not consume the gallery gesture.'); } });
 assert.equal(context.opened, undefined);
 assert.equal(context.pointer, null, 'A new photo tap does not begin a gesture on the old photo.');
+
+// Only the moving foreground print can interrupt its return.
+{
+  const handler = source.match(/  dialog.addEventListener\('click', function\(event\) \{[\s\S]*?\n  \}\);/)[0];
+  const image = {}, gridLink = {}, presses = [];
+  const layer = { dialog: { addEventListener(_, callback) { layer.tap = callback; } },
+    returnPanel: { panel: { print: { contains: node => node === image } } },
+    closing: true, resumeClosing: fresh => presses.push(fresh) };
+  vm.runInNewContext(handler, layer);
+  layer.tap({ button: 0, target: gridLink });
+  layer.tap({ button: 1, target: image });
+  assert.deepEqual(presses, []);
+  layer.tap({ button: 0, target: image });
+  assert.deepEqual(presses, [true]);
+}
 
 // After carousel browsing, put the gallery destination in place on finger-down
 // while the backdrop is still opaque. Re-anchoring must leave the held photo
@@ -930,7 +944,7 @@ assert.equal(keyboard.dismissed.interruptible, false, 'Escape closes without rel
 keyboard.closing = true;
 const closingTab = keyEvent('Tab');
 keyboard.press(closingTab);
-assert.equal(closingTab.prevented, false, 'Dismissal releases keyboard focus immediately.');
+assert.equal(closingTab.prevented, true, 'Tab cannot reach gallery links while the lightbox is returning.');
 const closingPageDown = keyEvent('PageDown');
 keyboard.press(closingPageDown);
 assert.equal(closingPageDown.prevented, false, 'The gallery can scroll before the return settles.');
@@ -965,7 +979,7 @@ touch.dialog.open = false;
 assert.equal(touchMove(), false, 'The closed dialog does not capture scrolling.');
 
 // The lightbox never enters Safari's top layer or creates its fixed backdrop.
-// Dismissal keeps the same visual layer open and releases page input immediately.
+// Dismissal releases scrolling while keeping the same modal layer and inert gallery.
 const lifecycleSources = ['presentDialog', 'releaseDialog', 'finishClose', 'releaseWheelListener'].map(name => {
   const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
   assert.ok(body, name);
@@ -1012,8 +1026,8 @@ lifecycle.closing = true;
 lifecycle.releaseDialog();
 assert.equal(lifecycle.window.wheel, undefined, 'A tap dismissal immediately releases ordinary wheel scrolling.');
 assert.equal(lifecycle.dialog.open, true);
-assert.equal(lifecycle.dialog.attributes['aria-modal'], 'false');
-assert.ok(lifecycle.pageContent.every(element => !element.inert), 'The page stops being inert at the start of dismissal.');
+assert.equal(lifecycle.dialog.attributes['aria-modal'], 'true');
+assert.ok(lifecycle.pageContent.every(element => element.inert), 'The grid remains inert throughout the visible return.');
 assert.equal(layerClasses.has('is-closing'), true);
 assert.equal(lifecycle.window.scrollY, 421);
 assert.equal(queuedCloses.length, 0, 'Starting the return does not close and reopen the rendered dialog.');
@@ -1067,6 +1081,7 @@ const firstDecoded = await lifecycle.load(0);
 lifecycle.dialog.close();
 lifecycle.finishClose();
 assert.equal(closeNotifications, 1, 'Closing announces completion before the next input task.');
+assert.ok(lifecycle.pageContent.every(element => !element.inert), 'The first fresh tap can reach the grid on the closing frame.');
 assert.equal(handoffs, 1);
 // The next photo is still decoding when the old native close event arrives.
 lifecycle.opening = true;

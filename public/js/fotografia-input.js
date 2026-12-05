@@ -4,6 +4,7 @@
 export function connectPhotoInput(room, photographs, detail) {
   const indices = new Map(photographs.map((photo, index) => [photo.print, index]));
   let touch = null;
+  let galleryWasInertOnPress = false;
   let nativePan = false;
   let lastPanScroll = -Infinity;
   const reportsScrollEnd = 'onscrollend' in window;
@@ -20,6 +21,11 @@ export function connectPhotoInput(room, photographs, detail) {
   }, { passive: true });
   window.addEventListener('scrollend', resetPan, { passive: true });
   window.addEventListener('pointerdown', resetPan, { passive: true });
+  // Safari may deliver a compatibility click after the dialog disappears.
+  // Remember who owned the press, even when its release targets a grid link.
+  room.ownerDocument.addEventListener('pointerdown', function(event) {
+    if (event.isPrimary) galleryWasInertOnPress = Boolean(room.closest('[inert]'));
+  }, { capture: true, passive: true });
 
   function cancel() {
     if (touch) touch.cancelled = true;
@@ -36,6 +42,7 @@ export function connectPhotoInput(room, photographs, detail) {
     touch = null;
     const print = event.target.closest('.print');
     if (event.button !== 0 || !indices.has(print)) return;
+    if (room.closest('[inert]')) { event.stopPropagation(); return; }
     const index = indices.get(print);
     if (event.pointerType !== 'touch') { detail.preload(index); return; }
     if (Number.isFinite(lastPanScroll) && (reportsScrollEnd || event.timeStamp - lastPanScroll < 100)) {
@@ -65,7 +72,7 @@ export function connectPhotoInput(room, photographs, detail) {
   room.addEventListener('pointerup', function(event) {
     if (!touch || touch.id !== event.pointerId || touch.completed) return;
     touch.completed = true;
-    if (!touch.cancelled && !moved(event)) detail.open(touch.index, { keyboard: false });
+    if (!touch.cancelled && !moved(event) && !room.closest('[inert]')) detail.open(touch.index, { keyboard: false });
   }, { passive: true });
 
   for (const type of ['pointercancel', 'lostpointercapture']) room.addEventListener(type, function(event) {
@@ -82,7 +89,12 @@ export function connectPhotoInput(room, photographs, detail) {
 
   room.addEventListener('click', function(event) {
     const print = event.target.closest('.print');
-    if (!indices.has(print) || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!indices.has(print)) return;
+    if (room.closest('[inert]') || (event.detail !== 0 && galleryWasInertOnPress)) {
+      event.preventDefault();
+      return;
+    }
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (event.detail !== 0 && touch?.print === print &&
         (event.pointerId === undefined || event.pointerId === touch.id)) return;

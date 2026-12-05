@@ -146,6 +146,8 @@ html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: n
 }
 .detail[data-background='black'] { --detail-paper: #000; --detail-ink: rgba(247, 247, 245, .5); }
 .detail.is-closing, .detail.is-closing * { pointer-events: none; }
+.detail.is-closing { touch-action: pan-y pinch-zoom; }
+.detail.is-closing > .detail-panel .detail-print { pointer-events: auto; }
 .detail > .detail-panel { z-index: 1; }
 .detail-background {
   position: absolute;
