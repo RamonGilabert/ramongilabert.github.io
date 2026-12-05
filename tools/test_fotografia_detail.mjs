@@ -729,6 +729,26 @@ for (let index = 0; index < 5; index++) {
 }
 vm.createContext(returnContext);
 vm.runInContext(returnSources, returnContext);
+{
+  // On opening a later photo, Safari may still display the old scroll offset.
+  // A retained neighbor must be hidden, and cold neighbors can wait to decode.
+  const warm = returnContext.panels.get(1);
+  const cold = returnContext.panels.get(3);
+  returnContext.panels.delete(3);
+  const opening = { ...returnContext, closing: false, returning: false, pullX: spring(0), y: spring(0),
+    position: { value: 2, target: 2, velocity: 0 }, zoom: spring(0), shade: spring(0) };
+  const requested = [];
+  opening.panelAt = index => { requested.push(index); return returnContext.panels.get(index) || cold; };
+  vm.runInNewContext(returnSources + '\nrender(0);', opening);
+  assert.equal(warm.element.style.visibility, 'hidden');
+  assert.equal(returnContext.panels.get(2).element.style.visibility, '');
+  assert.ok(!requested.includes(3), 'Cold neighbors do not decode on the opening frame.');
+  opening.position.target = 3;
+  opening.render(16);
+  assert.ok(requested.includes(3), 'An immediate horizontal browse can request the next photo.');
+  assert.equal(cold.element.style.visibility, '');
+  returnContext.panels.set(3, cold);
+}
 const returningPanel = returnContext.panels.get(2);
 const sameImage = returningPanel.image;
 const samePrint = returningPanel.print;

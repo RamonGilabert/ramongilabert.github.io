@@ -116,9 +116,6 @@ html:has(.detail[open])::-webkit-scrollbar-corner {
 }
 html:has(.detail[open])::-webkit-scrollbar-button { display: none; }
 
-
-html:has(.detail[open]) .print:not(.is-opening)::after { opacity: 0; transform: none; transition: none; }
-html:has(.detail[open]) .print:not(.is-opening) img { transform: none; filter: none; transition: none; }
 .print.is-opening::after { opacity: var(--opening-red); transform: none; transition: none; }
 .print.is-opening img { filter: var(--opening-filter); transform: none; transition: none; }
 .detail {

@@ -2,9 +2,9 @@
 // Native scrolling. No animation dependencies. All geometry is cached on layout.
 import { connectPhotoSharing } from './fotografia-sharing.js?v=91';
 import { settle, transitionPlans } from './fotografia-motion.js?v=49';
-import { createDetail } from './fotografia-detail.js?v=97';
+import { createDetail } from './fotografia-detail.js?v=98';
 import { createThumbnailLoader } from './fotografia-images.js?v=92';
-import { connectPhotoInput } from './fotografia-input.js?v=93';
+import { connectPhotoInput } from './fotografia-input.js?v=98';
 import { develop } from './photographic.js?v=47';
 import { settings, developText, arrive } from './site.js?v=70';
 import { connectPhotoLinks } from './fotografia-links.js?v=69';
@@ -32,7 +32,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
   const touchInput = window.matchMedia('(any-pointer: coarse)');
   const scrollTimeline = CSS.supports('animation-timeline: scroll(root block)') && CSS.supports('animation-range: 0px 1px');
   const photographs = [];
-  const detail = createDetail(photographs, reducedMotion, stopAnimations, ensurePhotoVisible, measurePhoto);
+  const detail = createDetail(photographs, reducedMotion, interruptMotion, ensurePhotoVisible, measurePhoto);
   const places = [];
   const columns = [0, 6, 3, 8, 1, 6, 0, 5, 8, 2, 7, 1, 9, 6];
   const mobileLayouts = [

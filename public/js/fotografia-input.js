@@ -4,6 +4,7 @@
 export function connectPhotoInput(room, photographs, detail) {
   const indices = new Map(photographs.map((photo, index) => [photo.print, index]));
   let touch = null;
+  let pressOnLightbox = false;
   let nativePan = false;
   let lastPanScroll = -Infinity;
   const reportsScrollEnd = 'onscrollend' in window;
@@ -20,6 +21,13 @@ export function connectPhotoInput(room, photographs, detail) {
   }, { passive: true });
   window.addEventListener('scrollend', resetPan, { passive: true });
   window.addEventListener('pointerdown', resetPan, { passive: true });
+  // A backdrop tap dismisses on pointerup. Its subsequent click can hit the
+  // thumbnail that just appeared at the same screen coordinates.
+  room.ownerDocument.addEventListener('pointerdown', function(event) {
+    if (!event.isPrimary) return;
+    pressOnLightbox = Boolean(event.target.closest?.('.detail[open]'));
+    if (pressOnLightbox) touch = null;
+  }, { capture: true, passive: true });
 
   function cancel() {
     if (touch) touch.cancelled = true;
@@ -82,7 +90,12 @@ export function connectPhotoInput(room, photographs, detail) {
 
   room.addEventListener('click', function(event) {
     const print = event.target.closest('.print');
-    if (!indices.has(print) || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!indices.has(print)) return;
+    if (pressOnLightbox && (event.detail !== 0 || event.pointerType)) {
+      event.preventDefault();
+      return;
+    }
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (event.detail !== 0 && touch?.print === print &&
         (event.pointerId === undefined || event.pointerId === touch.id)) return;

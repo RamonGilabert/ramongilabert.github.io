@@ -387,7 +387,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     }
     if (!nativeScroll) stage.scrollLeft = position.value * stride;
     const current = clamp(Math.round(position.value), 0, photographs.length - 1);
-    // Prepare the next two images before navigation, outside the first moving frame.
+    // Keep a small window of nearby panels for horizontal browsing.
     const first = Math.max(0, current - 2);
     const last = Math.min(photographs.length - 1, current + 2);
     for (const [index, panel] of panels) {
@@ -395,18 +395,23 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     }
     const browsing = pointer?.axis === 'x' || wheelDragging || nativeScroll || Math.abs(position.value - position.target) > .001;
     const pulling = closing && returning || pointer?.axis === 'y' || pullX.value !== 0 && !browsing;
+    const showNeighbors = !pulling && (browsing || Math.abs(position.value - current) > .001);
+    const openingCover = !closing && !showNeighbors && shade.value < .999 && current === origin.index;
     const progress = exposureProgress(now);
     const red = settings.red ? exposureRed * (closing ? closingTintAt(frozenProgress, progress, now - closingStarted) : 1) : 0;
     const pullExtent = touchInput.matches ? Math.max(width, height) : height;
     const pullScale = 1 - (touchInput.matches ? .42 : .24) * clamp(y.value / pullExtent, 0, 1);
     for (let index = first; index <= last; index++) {
+      // Only the selected bitmap is needed while the grid fades out. A swipe
+      // can populate its neighbors immediately, even before the fade finishes.
+      if (openingCover && index !== current && !panels.has(index)) continue;
       const panel = panelAt(index);
       const travel = index === origin.index ? 1 - zoom.value : 0;
       const scale = (1 + (origin.rect.width / panel.width - 1) * travel) * press.value * pullScale;
       const dx = (origin.rect.left + origin.rect.width * .5 - width * .5) * travel;
       const dy = (origin.rect.top + origin.rect.height * .5 - panel.centerY) * travel;
       const offset = returnPanel?.panel === panel ? (index - position.value) * stride : 0;
-      panel.element.style.visibility = pulling && index !== current ? 'hidden' : '';
+      panel.element.style.visibility = index === current || showNeighbors ? '' : 'hidden';
       panel.element.style.transform = 'translate3d(' + (offset + pullX.value) + 'px,' + y.value + 'px,0)';
       if (panel.active !== (index === current)) {
         panel.active = index === current;
