@@ -9,7 +9,12 @@ const ensureSource = source.match(/  function ensurePhotoVisible\([^)]*\) \{[\s\
 const measureSource = source.match(/  function measurePhoto\(index\) \{[\s\S]*?\n  \}/)?.[0];
 assert.ok(ensureSource, 'Gallery provides the detail return callback.');
 assert.ok(measureSource, 'Opening and returning share a current-scroll measurement.');
-assert.match(source, /createDetail\(photographs, reducedMotion, stopAnimations, ensurePhotoVisible, measurePhoto\)/);
+assert.match(source, /createDetail\(photographs, reducedMotion, interruptMotion, ensurePhotoVisible, measurePhoto\)/);
+const interrupt = source.match(/  function interruptMotion\(\) \{[\s\S]*?\n  \}/)[0];
+vm.runInNewContext(interrupt + '\ninterruptMotion();', {
+  rearranging: false,
+  stopAnimations() { assert.fail('A normal tap must not finish the development of every thumbnail.'); }
+});
 
 // Exercise the actual callback with a real parallax coordinate calculation.
 for (const speed of [0, .06, .16, .22, .32]) {

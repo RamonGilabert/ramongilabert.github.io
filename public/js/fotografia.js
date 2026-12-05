@@ -32,7 +32,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
   const touchInput = window.matchMedia('(any-pointer: coarse)');
   const scrollTimeline = CSS.supports('animation-timeline: scroll(root block)') && CSS.supports('animation-range: 0px 1px');
   const photographs = [];
-  const detail = createDetail(photographs, reducedMotion, stopAnimations, ensurePhotoVisible, measurePhoto);
+  const detail = createDetail(photographs, reducedMotion, interruptMotion, ensurePhotoVisible, measurePhoto);
   const places = [];
   const columns = [0, 6, 3, 8, 1, 6, 0, 5, 8, 2, 7, 1, 9, 6];
   const mobileLayouts = [

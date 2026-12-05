@@ -48,7 +48,8 @@ assert.equal(context.pullX.target, 0);
 assert.equal(context.zoom.target, 1);
 assert.equal(context.shade.target, 1);
 
-// The stage stops taking gestures during dismissal.
+// The closing layer does not capture a fresh swipe or reopen the old image.
+// Native gallery links now receive taps directly, without manual hit testing.
 context.closing = true;
 context.pointer = null;
 context.pointerDown({ target: { closest: () => null }, isPrimary: true, button: 0,
@@ -56,21 +57,6 @@ context.pointerDown({ target: { closest: () => null }, isPrimary: true, button: 
   preventDefault() { throw new Error('A closing layer must not consume the gallery gesture.'); } });
 assert.equal(context.opened, undefined);
 assert.equal(context.pointer, null, 'A new photo tap does not begin a gesture on the old photo.');
-
-// Only the moving foreground print can interrupt its return.
-{
-  const handler = source.match(/  dialog.addEventListener\('click', function\(event\) \{[\s\S]*?\n  \}\);/)[0];
-  const image = {}, gridLink = {}, presses = [];
-  const layer = { dialog: { addEventListener(_, callback) { layer.tap = callback; } },
-    returnPanel: { panel: { print: { contains: node => node === image } } },
-    closing: true, resumeClosing: fresh => presses.push(fresh) };
-  vm.runInNewContext(handler, layer);
-  layer.tap({ button: 0, target: gridLink });
-  layer.tap({ button: 1, target: image });
-  assert.deepEqual(presses, []);
-  layer.tap({ button: 0, target: image });
-  assert.deepEqual(presses, [true]);
-}
 
 // After carousel browsing, put the gallery destination in place on finger-down
 // while the backdrop is still opaque. Re-anchoring must leave the held photo
@@ -743,6 +729,26 @@ for (let index = 0; index < 5; index++) {
 }
 vm.createContext(returnContext);
 vm.runInContext(returnSources, returnContext);
+{
+  // On opening a later photo, Safari may still display the old scroll offset.
+  // A retained neighbor must be hidden, and cold neighbors can wait to decode.
+  const warm = returnContext.panels.get(1);
+  const cold = returnContext.panels.get(3);
+  returnContext.panels.delete(3);
+  const opening = { ...returnContext, closing: false, returning: false, pullX: spring(0), y: spring(0),
+    position: { value: 2, target: 2, velocity: 0 }, zoom: spring(0), shade: spring(0) };
+  const requested = [];
+  opening.panelAt = index => { requested.push(index); return returnContext.panels.get(index) || cold; };
+  vm.runInNewContext(returnSources + '\nrender(0);', opening);
+  assert.equal(warm.element.style.visibility, 'hidden');
+  assert.equal(returnContext.panels.get(2).element.style.visibility, '');
+  assert.ok(!requested.includes(3), 'Cold neighbors do not decode on the opening frame.');
+  opening.position.target = 3;
+  opening.render(16);
+  assert.ok(requested.includes(3), 'An immediate horizontal browse can request the next photo.');
+  assert.equal(cold.element.style.visibility, '');
+  returnContext.panels.set(3, cold);
+}
 const returningPanel = returnContext.panels.get(2);
 const sameImage = returningPanel.image;
 const samePrint = returningPanel.print;
@@ -944,7 +950,7 @@ assert.equal(keyboard.dismissed.interruptible, false, 'Escape closes without rel
 keyboard.closing = true;
 const closingTab = keyEvent('Tab');
 keyboard.press(closingTab);
-assert.equal(closingTab.prevented, true, 'Tab cannot reach gallery links while the lightbox is returning.');
+assert.equal(closingTab.prevented, false, 'Dismissal releases keyboard focus immediately.');
 const closingPageDown = keyEvent('PageDown');
 keyboard.press(closingPageDown);
 assert.equal(closingPageDown.prevented, false, 'The gallery can scroll before the return settles.');
@@ -979,7 +985,7 @@ touch.dialog.open = false;
 assert.equal(touchMove(), false, 'The closed dialog does not capture scrolling.');
 
 // The lightbox never enters Safari's top layer or creates its fixed backdrop.
-// Dismissal releases scrolling while keeping the same modal layer and inert gallery.
+// Dismissal keeps the same visual layer open and releases page input immediately.
 const lifecycleSources = ['presentDialog', 'releaseDialog', 'finishClose', 'releaseWheelListener'].map(name => {
   const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
   assert.ok(body, name);
@@ -1026,8 +1032,8 @@ lifecycle.closing = true;
 lifecycle.releaseDialog();
 assert.equal(lifecycle.window.wheel, undefined, 'A tap dismissal immediately releases ordinary wheel scrolling.');
 assert.equal(lifecycle.dialog.open, true);
-assert.equal(lifecycle.dialog.attributes['aria-modal'], 'true');
-assert.ok(lifecycle.pageContent.every(element => element.inert), 'The grid remains inert throughout the visible return.');
+assert.equal(lifecycle.dialog.attributes['aria-modal'], 'false');
+assert.ok(lifecycle.pageContent.every(element => !element.inert), 'The page stops being inert at the start of dismissal.');
 assert.equal(layerClasses.has('is-closing'), true);
 assert.equal(lifecycle.window.scrollY, 421);
 assert.equal(queuedCloses.length, 0, 'Starting the return does not close and reopen the rendered dialog.');
@@ -1081,7 +1087,6 @@ const firstDecoded = await lifecycle.load(0);
 lifecycle.dialog.close();
 lifecycle.finishClose();
 assert.equal(closeNotifications, 1, 'Closing announces completion before the next input task.');
-assert.ok(lifecycle.pageContent.every(element => !element.inert), 'The first fresh tap can reach the grid on the closing frame.');
 assert.equal(handoffs, 1);
 // The next photo is still decoding when the old native close event arrives.
 lifecycle.opening = true;

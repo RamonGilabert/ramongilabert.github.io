@@ -4,12 +4,11 @@ import { connectPhotoInput } from '../public/js/fotografia-input.js';
 function setup(scrollEnd = true) {
   const room = new EventTarget(), window = new EventTarget();
   room.ownerDocument = new EventTarget();
-  room.closest = selector => selector === '[inert]' && room.blocked ? room : null;
   window.scrollX = window.scrollY = 0;
   if (scrollEnd) window.onscrollend = null;
   const opened = [], preloaded = [];
   const prints = Array.from({ length: 3 }, () => ({
-    closest() { return this; },
+    closest(selector) { return selector === '.print' ? this : null; },
     setPointerCapture(id) { this.capture = id; }
   }));
   Object.assign(globalThis, { window });
@@ -22,34 +21,30 @@ function setup(scrollEnd = true) {
     Object.defineProperty(event, 'target', { value: prints[index] });
     Object.assign(event, { pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0,
       clientX: 120, clientY: 400, detail: 1 }, properties);
-    if (type === 'pointerdown') {
-      const capture = new Event(type);
-      Object.assign(capture, { isPrimary: event.isPrimary });
-      room.ownerDocument.dispatchEvent(capture);
-    }
+    if (type === 'pointerdown') room.ownerDocument.dispatchEvent(event);
     room.dispatchEvent(event);
     return event;
   }
   return { room, window, prints, opened, preloaded, send };
 }
 
-// A lightbox tap can generate a click on the exposed thumbnail after closing.
-// Its next genuine press is accepted even when it lands on that same photo.
-for (const pointerType of ['touch', 'mouse', 'pen']) {
+// Open A, tap its backdrop above thumbnail B, then deliver Safari's click to B.
+// Releasing the backdrop press must not also activate the now-exposed link.
+for (const click of [{ pointerId: 7 }, { pointerId: undefined, pointerType: undefined }]) {
   const test = setup();
-  test.room.blocked = true;
+  test.send('pointerdown', 0);
+  test.send('pointerup', 0);
   const down = new Event('pointerdown');
-  Object.assign(down, { isPrimary: true, pointerType });
+  Object.defineProperty(down, 'target', { value: { closest: s => s === '.detail[open]' ? {} : null } });
+  Object.assign(down, { pointerId: 7, pointerType: 'touch', isPrimary: true });
   test.room.ownerDocument.dispatchEvent(down);
-  assert.equal(test.send('click', 1, { detail: 0 }).defaultPrevented, true);
-  assert.equal(test.send('click', 1, { ctrlKey: true }).defaultPrevented, true);
-  test.room.blocked = false;
-  assert.equal(test.send('click', 1, { pointerId: undefined, pointerType: undefined }).defaultPrevented, true);
-  assert.deepEqual(test.opened, []);
-  test.send('pointerdown', 1, { pointerType });
-  test.send('pointerup', 1, { pointerType });
-  test.send('click', 1, { pointerType });
-  assert.deepEqual(test.opened.map(photo => photo.index), [1]);
+  test.send('pointerup', 1, { pointerId: 7 });
+  assert.equal(test.send('click', 1, click).defaultPrevented, true);
+  assert.deepEqual(test.opened.map(p => p.index), [0], 'A single dismissal tap cannot open B.');
+  test.send('pointerdown', 1, { pointerId: 8 });
+  test.send('pointerup', 1, { pointerId: 8 });
+  test.send('click', 1, { pointerId: 8 });
+  assert.deepEqual(test.opened.map(p => p.index), [0, 1], 'A new tap on B still opens it immediately.');
 }
 
 // The reported boundary: a valid touch ends after dismissal completed, but
