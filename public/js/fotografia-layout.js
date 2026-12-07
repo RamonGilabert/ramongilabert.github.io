@@ -1,6 +1,11 @@
 // Stay close to the intro's natural scroll while keeping depth between prints.
 export const mobileSpeeds = [.06, .14, .08, .12];
 
+// iPad can identify as a Mac when it requests desktop websites.
+export function usesPagePaint({ userAgent = '', platform = '', maxTouchPoints = 0 } = {}) {
+  return /iPhone|iPad|iPod/.test(userAgent) || platform === 'MacIntel' && maxTouchPoints > 1;
+}
+
 // The two prints move together through the viewport. Reserve their relative
 // travel, not the sum of two extremes that never happen at the same time.
 export function followingTop(first, second, gap, viewport, roomTop = 0) {

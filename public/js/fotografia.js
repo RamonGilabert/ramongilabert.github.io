@@ -8,7 +8,7 @@ import { connectPhotoInput } from './fotografia-input.js?v=98';
 import { develop } from './photographic.js?v=47';
 import { settings, developText, arrive } from './site.js?v=70';
 import { connectPhotoLinks } from './fotografia-links.js?v=69';
-import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.js?v=76';
+import { followingTop, parallaxRange, mobileSpeeds, usesPagePaint } from './fotografia-layout.js?v=77';
 
 (function() {
   'use strict';
@@ -30,7 +30,11 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
   let introductionSpeed = 0, introductionEnd = 0, introductionDrift = 0;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const touchInput = window.matchMedia('(any-pointer: coarse)');
-  const scrollTimeline = CSS.supports('animation-timeline: scroll(root block)') && CSS.supports('animation-range: 0px 1px');
+  // iOS can discard the backing tiles of transformed gallery layers when a
+  // dialog opens after scrolling. Keep these prints in the normal page paint
+  // from startup; opening a photograph never switches their rendering mode.
+  const pagePaint = usesPagePaint(navigator);
+  const scrollTimeline = !pagePaint && CSS.supports('animation-timeline: scroll(root block)') && CSS.supports('animation-range: 0px 1px');
   const photographs = [];
   const detail = createDetail(photographs, reducedMotion, interruptMotion, ensurePhotoVisible, measurePhoto);
   const places = [];
@@ -205,6 +209,12 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
   wrapIntroduction();
 
   function layout() {
+    if (pagePaint) {
+      // Relative top participates in offsetTop. Measure the natural intro
+      // position, then restore its drift in this same layout transaction.
+      introduction.style.top = '0px';
+      introductionDrift = NaN;
+    }
     wrapIntroduction();
     roomWidth = room.clientWidth;
     const bounds = room.getBoundingClientRect();
@@ -331,11 +341,18 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
     const drift = -clamp(scroll, 0, introductionEnd) * introductionSpeed;
     if (drift === introductionDrift) return;
     introductionDrift = drift;
-    introduction.style.transform = 'translate3d(0,' + drift + 'px,0)';
+    if (pagePaint) {
+      introduction.style.top = drift + 'px';
+      introduction.style.transform = '';
+    } else introduction.style.transform = 'translate3d(0,' + drift + 'px,0)';
   }
 
   function paint(photo) {
-    photo.element.style.transform = 'translate3d(' + photo.x + 'px,' + (photo.y + photo.drift) + 'px,0)';
+    if (pagePaint) {
+      photo.element.style.left = photo.x + 'px';
+      photo.element.style.top = (photo.y + photo.drift) + 'px';
+      photo.element.style.transform = '';
+    } else photo.element.style.transform = 'translate3d(' + photo.x + 'px,' + (photo.y + photo.drift) + 'px,0)';
   }
 
   function requestFrame() {
@@ -343,8 +360,8 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
   }
 
   function scrollFrame() {
-    // Native timelines need no JS updates on touch screens. Older browsers
-    // still get the same parallax, in one frame shared by all nearby prints.
+    // Native timelines need no JS updates on touch screens. iOS page painting
+    // and older browsers share one frame while preserving the same parallax.
     if (!scrollTimeline && !reducedMotion.matches || !touchInput.matches && window.innerWidth > 700) requestFrame();
   }
 
@@ -562,13 +579,17 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
       // fully opaque, without an enormous journey from a distant gallery row.
       const fromTop = plan.kind === 'enter' ? clamp(first.top, -first.height - 80, viewport + 80) : first.top;
       const toTop = plan.kind === 'exit' ? clamp(last.top, -last.height - 80, viewport + 80) : last.top;
+      // Page-painted figures already have their final left/top coordinates.
+      // Their temporary FLIP transform supplies only the remaining difference.
+      const baseX = pagePaint ? 0 : photo.x;
+      const baseY = pagePaint ? 0 : photo.y + photo.drift;
       animations.push(photo.element.animate(Array.from({ length: 61 }, function(_, step) {
         const progress = settle(step / 60);
         const remaining = 1 - progress;
         const scale = 1 + (first.width / last.width - 1) * remaining;
         return { offset: step / 60, transform:
-          'translate3d(' + (photo.x + (first.left - last.left) * remaining) + 'px,' +
-          (photo.y + photo.drift + fromTop * remaining + toTop * progress - last.top) + 'px,0) scale(' + scale + ')' };
+          'translate3d(' + (baseX + (first.left - last.left) * remaining) + 'px,' +
+          (baseY + fromTop * remaining + toTop * progress - last.top) + 'px,0) scale(' + scale + ')' };
       }), { duration: duration, delay: delay, fill: 'both' }));
       if (captionsBefore !== captionsAfter) {
         animations.push(photo.caption.animate(Array.from({ length: 41 }, function(_, step) {
