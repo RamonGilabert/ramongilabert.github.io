@@ -6,6 +6,16 @@ import { measureLightbox } from '../public/js/lightbox-layout.js';
 import { connectPressFeedback } from '../public/js/press.js';
 
 const source = await fs.readFile(new URL('../public/js/fotografia-detail.js', import.meta.url), 'utf8');
+
+// These controller tests advance the canonical spring clock themselves. The
+// independent compositor suite verifies its optional presentation animations.
+function controllerContext(context) {
+  context.syncMotion ??= () => {};
+  context.syncCompositor ??= () => {};
+  context.clearCompositor ??= () => {};
+  return vm.createContext(context);
+}
+
 const resume = source.match(/  function resumeClosing\(freshInput = false\) \{[\s\S]*?\n  \}/)?.[0];
 const pointerDown = source.match(/  stage.addEventListener\('pointerdown', function\(event\) \{[\s\S]*?\n  \}\);/)?.[0];
 const openSource = source.match(/  async function open\(index, options = \{\}\) \{[\s\S]*?\n  \}/)?.[0];
@@ -31,7 +41,7 @@ const context = {
   beginGesture() { context.pointer = { background: null }; },
   open(index) { context.opened = index; }
 };
-vm.createContext(context);
+controllerContext(context);
 vm.runInContext(resume + '\nthis.resume = resumeClosing;\n' + pointerDown, context);
 
 assert.equal(context.resume(), false, 'An inertial tail cannot reopen an explicit close.');
@@ -91,7 +101,7 @@ assert.equal(context.pointer, null, 'A new photo tap does not begin a gesture on
   };
   gesture.panels = new Map([[1, { print: { getBoundingClientRect: visibleBox } }]]);
   const originalBox = visibleBox();
-  vm.createContext(gesture);
+  controllerContext(gesture);
   vm.runInContext(measurePhoto + '\n' + ensure + '\n' + prepare + '\n' + begin + '\n' + pointerDown, gesture);
   gesture.down({ target: { closest: () => null }, isPrimary: true, button: 0,
     clientX: 195, clientY: 300, timeStamp: 0, pointerId: 1, pointerType: 'touch', preventDefault() {} });
@@ -112,7 +122,7 @@ assert.equal(context.pointer, null, 'A new photo tap does not begin a gesture on
 const pending = new Map();
 const simpleElement = () => ({ classList: { add() {}, remove() {} }, style: { setProperty() {} }, setAttribute() {}, removeAttribute() {} });
 const openingContext = {
-  dialog: { open: true, dataset: {}, showModal() { throw new Error('Already open modal must be reused.'); } },
+  dialog: { open: true, dataset: {}, append() {}, showModal() { throw new Error('Already open modal must be reused.'); } },
   closing: true, opening: false, selected: 0, prepared: -1, openVersion: 0, frame: 12, reducedMotion: { matches: false },
   photographs: Array.from({ length: 3 }, (_, i) => ({ print: { ...simpleElement(),
     getBoundingClientRect: () => ({ left: 24 + i, top: 200 + i * 200, width: 250, height: 180 }) },
@@ -126,16 +136,17 @@ const openingContext = {
   document: { activeElement: null, documentElement: simpleElement() },
   stage: { classList: { remove() {} }, focus() {} },
   wheelSwipe: { reset() {} }, trackpad: { reset() {} }, wheelGuard: false, background: 'white',
-  cancelAnimationFrame() {}, clearOpeningTint() {}, releaseOpening() {}, restoreReturn() {},
+  cancelAnimationFrame() {}, clearOpeningTint() {}, releaseOpening() {}, restoreReturn() {}, restoreOpeningPanel() {},
+  openingPanel: null, panelAt: () => ({ element: {} }),
   handoff() { openingContext.handoffs = (openingContext.handoffs || 0) + 1; }, beforeOpen() {}, cancelReturnedCaption() {},
   load(index) { return new Promise(resolve => pending.set(index, resolve)); },
   measurePhoto(index) { return openingContext.photographs[index].image.getBoundingClientRect(); },
   reset(state, value) { state.value = state.target = value; state.velocity = 0; },
   reveal() {}, describe() {}, measure() {}, fadeOpeningTint() {}, wake() {}, presentDialog() {},
-  resumeClosing(fresh) { openingContext.resumed = fresh; },
+  resumeClosing(fresh) { openingContext.resumed = fresh; return true; },
   render() { openingContext.rendered = openingContext.position.value; }
 };
-vm.createContext(openingContext);
+controllerContext(openingContext);
 vm.runInContext(openSource + '\nthis.openPhoto = open;', openingContext);
 await openingContext.openPhoto(0, { keyboard: false });
 assert.equal(openingContext.resumed, true, 'Tapping the returning photo resumes its current spring.');
@@ -196,7 +207,7 @@ openingContext.dialog.open = true;
   const photo = { y: 1000, width: 250, height: 180, speed: .14, range: 220, upward: true, nativeParallax: true };
   const firstOpening = {
     ...openingContext, photographs: [photo], panels: new Map(),
-    dialog: { open: false, dataset: {}, style: {} }, closing: false, opening: false, selected: -1, openVersion: 0,
+    dialog: { open: false, dataset: {}, style: {}, append() {} }, closing: false, opening: false, selected: -1, openVersion: 0,
     frame: 0, scrollTimeline: true, roomTop: 300, viewport: 844,
     window: { scrollY: 500, scrollTo() { throw new Error('Opening measurement must not reposition the gallery.'); } },
     clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
@@ -206,7 +217,7 @@ openingContext.dialog.open = true;
     render() { firstOpening.firstFrame = { ...firstOpening.origin.rect }; }
   };
   for (const name of ['position', 'zoom', 'pullX', 'y', 'shade', 'press', 'fade', 'ink', 'caption']) firstOpening[name] = spring(0);
-  vm.createContext(firstOpening);
+  controllerContext(firstOpening);
   vm.runInContext(geometry + '\n' + openSource, firstOpening);
   const oldDrift = firstOpening.driftAt(photo, 400);
   const staleBox = () => {
@@ -231,6 +242,124 @@ openingContext.dialog.open = true;
 }
 
 // Return starts on the first closing frame, rather than after dialog.close().
+// A new horizontal scroll view can still paint its old offset after its logical
+// scrollLeft has changed. Exercise real opening/render/selection with those two
+// offsets deliberately separated, on first opening and a cached-image reopen.
+{
+  const extracted = ['render', 'select', 'restoreOpeningPanel', 'handoff', 'finishClose'].map(name =>
+    source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))[0]).join('\n');
+  let finishDecode, paintedScrollLeft = 0, logicalScrollLeft = 0, hidden = 0;
+  const fixture = {
+    ...openingContext,
+    dialog: { ...simpleElement(), open: false, dataset: {}, style: {}, contains: () => false,
+      append(element) { element.parent = this; } },
+    window: { scrollY: 700, dispatchEvent() {} },
+    document: { activeElement: null }, CustomEvent: class {},
+    opening: false, closing: false, returning: false, selected: -1, described: -1,
+    returnPanel: null, openingPanel: null, source: null, pointer: null, wheelDragging: false,
+    nativeScroll: false, openVersion: 0, prepared: -1, frame: 0,
+    width: 390, height: 844, stride: 414, touchInput: { matches: true },
+    exposureIndex: -1, revealStarted: -1, pageContent: [],
+    panels: new Map(), decoded: new Map(), slots: [], photographs: [],
+    settings: { effect: 'page', red: false },
+    stage: { classList: { remove() {} }, focus() {},
+      get scrollLeft() { return logicalScrollLeft; },
+      set scrollLeft(value) { logicalScrollLeft = value; } },
+    backdrop: { style: {} }, track: { style: {} }, close: { style: {} }, info: { style: {} }, status: {},
+    clamp: (value, min, max) => Math.max(min, Math.min(max, value)),
+    load() { return new Promise(resolve => { finishDecode = resolve; }); },
+    pressFeedback: { take: () => ({ value: 1, velocity: 0 }) },
+    presentDialog() { fixture.dialog.open = true; fixture.dialog.style.top = fixture.window.scrollY + 'px'; },
+    measurePhoto(index) { return fixture.photographs[index].image.getBoundingClientRect(); },
+    measure() { logicalScrollLeft = fixture.position.value * fixture.stride; },
+    exposureProgress: () => 1, positionReturnedCaption() {}, holdReturnedCaption() {}, releaseReturnedCaption() {},
+    restoreSource() { if (fixture.source) fixture.source.style.visibility = ''; fixture.source = null; },
+    releaseWheelListener() {}, restoreFocus() {},
+    panelAt(index) {
+      if (fixture.panels.has(index)) return fixture.panels.get(index);
+      const element = { parent: fixture.slots[index], style: {}, setAttribute() {}, remove() { this.parent = null; } };
+      const panel = { element, print: { style: {} }, image: fixture.photographs[index].decodedImage,
+        width: 330, centerY: 400, developing: true };
+      fixture.panels.set(index, panel);
+      return panel;
+    }
+  };
+  for (const name of ['position', 'zoom', 'pullX', 'y', 'shade', 'press', 'fade', 'ink', 'caption']) fixture[name] = spring(0);
+  function bounds(panel) {
+    const parent = panel.element.parent;
+    const baseX = parent === fixture.dialog ? 0 : parent.index * fixture.stride - paintedScrollLeft;
+    const baseY = Number.parseFloat(fixture.dialog.style.top) - fixture.window.scrollY;
+    const [, x, y] = panel.element.style.transform.match(/translate3d\(([^p]+)px,([^p]+)px,0\)/).map(Number);
+    const [, dx, dy, scale] = panel.print.style.transform.match(/translate3d\(([^p]+)px,([^p]+)px,0\) scale\(([^)]+)\)/).map(Number);
+    return { left: baseX + x + fixture.width / 2 + dx - panel.width * scale / 2,
+      top: baseY + y + panel.centerY + dy - panel.width * .75 * scale / 2,
+      width: panel.width * scale, height: panel.width * .75 * scale };
+  }
+  for (let index = 0; index < 5; index++) {
+    fixture.slots.push({ index, append(element) { element.parent = this; } });
+    const print = simpleElement();
+    let visibility = '';
+    Object.defineProperty(print.style, 'visibility', { get: () => visibility, set(value) {
+      visibility = value;
+      if (value !== 'hidden') return;
+      const panel = fixture.panels.get(index);
+      assert.equal(panel.element.parent, fixture.dialog, 'The source cannot disappear while the replacement depends on a stale scroll layer.');
+      assert.equal(panel.element.style.visibility, '');
+      assert.equal(panel.image.style.opacity, 1);
+      assert.deepEqual(bounds(panel), { left: 24 + index * 7, top: 1200 - fixture.window.scrollY, width: 250, height: 187.5 },
+        'The first presented bitmap exactly covers its source before the source is hidden.');
+      hidden++;
+    } });
+    fixture.photographs.push({ print, ratio: .75,
+      image: { alt: 'Photo ' + index, getBoundingClientRect: () => ({ left: 24 + index * 7,
+        top: 1200 - fixture.window.scrollY, width: 250, height: 187.5, bottom: 1387.5 - fixture.window.scrollY }) },
+      decodedImage: { complete: true, naturalWidth: 1200, style: { opacity: 0 } }
+    });
+  }
+  controllerContext(fixture);
+  vm.runInContext(openSource + '\n' + extracted, fixture);
+  for (const [attempt, index] of [2, 2, 3].entries()) {
+    fixture.window.scrollY = 700 + attempt * 150;
+    paintedScrollLeft = 0;
+    const opened = fixture.open(index, { keyboard: false });
+    assert.equal(fixture.photographs[index].print.style.visibility, '', 'Keep the source visible throughout fresh decoding.');
+    assert.equal(fixture.dialog.open, false, 'Decoding does not reveal a blank overlay.');
+    finishDecode({});
+    await opened;
+    const panel = fixture.panels.get(index);
+    assert.equal(hidden, attempt + 1);
+    assert.equal(logicalScrollLeft, index * fixture.stride);
+    assert.equal(paintedScrollLeft, 0, 'The regression deliberately withholds the compositor scroll commit.');
+    assert.equal(panel.element.parent, fixture.dialog, 'A nonzero selected photograph opens outside the scroller on every presentation.');
+    const image = panel.image;
+    fixture.zoom.value = .4;
+    fixture.render(16);
+    assert.equal(panel.element.parent, fixture.dialog, 'The opening stays independent of scrollLeft while moving.');
+    paintedScrollLeft = logicalScrollLeft;
+    if (attempt === 1) {
+      const before = bounds(panel);
+      fixture.position.target = index + 1;
+      fixture.pointer = { axis: 'x' };
+      fixture.render(32);
+      assert.equal(panel.element.parent, fixture.slots[index], 'A fresh horizontal gesture immediately restores carousel ownership.');
+      assert.deepEqual(bounds(panel), before, 'Reattaching for a swipe preserves the displayed image frame.');
+    } else {
+      fixture.zoom.value = 1;
+      fixture.zoom.velocity = .1;
+      fixture.render(32);
+      assert.equal(panel.element.parent, fixture.dialog, 'Crossing scale one during the spring is not a settled opening.');
+      fixture.zoom.velocity = 0;
+      fixture.render(48);
+      assert.equal(panel.element.parent, fixture.slots[index], 'A settled opening returns to its stable slot.');
+    }
+    assert.equal(panel.image, image, 'The layer handoff never replaces the decoded bitmap.');
+    assert.equal(fixture.openingPanel, null);
+    fixture.dialog.open = false;
+    fixture.finishClose();
+    assert.equal(fixture.photographs[index].print.style.visibility, '');
+  }
+}
+
 function captionElement() {
   const classes = new Set();
   return { style: {}, classList: { add(name) { classes.add(name); },
@@ -286,7 +415,7 @@ assert.ok(selectSource && tickSource);
   let hidden = 0;
   const printStyle = {};
   const handoff = {
-    returnPanel: null, nativeScroll: false, closing: false, returning: false, pointer: null, wheelDragging: false,
+    returnPanel: null, openingPanel: null, nativeScroll: false, closing: false, returning: false, pointer: null, wheelDragging: false,
     position: spring(0), pullX: spring(0), y: spring(0), zoom: spring(0), press: spring(1),
     shade: spring(0), fade: spring(1), ink: spring(0), caption: spring(0),
     width: 390, height: 844, stride: 414, exposureIndex: 0, revealStarted: -1, touchInput: { matches: true },
@@ -311,7 +440,7 @@ assert.ok(selectSource && tickSource);
     hidden++;
   } });
   const renderSource = source.match(/  function render\(now\) \{[\s\S]*?\n  \}/)[0];
-  vm.createContext(handoff);
+  controllerContext(handoff);
   vm.runInContext(selectSource + '\n' + renderSource, handoff);
   handoff.render(0);
   assert.equal(hidden, 1, 'The thumbnail and prepared image exchange visibility in the same render.');
@@ -329,7 +458,7 @@ assert.ok(selectSource && tickSource);
     window: { dispatchEvent(event) { order.push(['route', event.detail.index]); } },
     CustomEvent: class { constructor(type, { detail }) { this.detail = detail; } }
   };
-  vm.createContext(selection);
+  controllerContext(selection);
   vm.runInContext(selectSource, selection);
   selection.select(1); selection.select(2); selection.select(3);
   assert.deepEqual(order, [['grid', 1], ['route', 1], ['grid', 2], ['route', 2], ['grid', 3], ['route', 3]],
@@ -361,13 +490,13 @@ const captionContext = {
   restoreSource() { if (captionContext.source) captionContext.source.style.visibility = ''; captionContext.source = null; },
   origin: { index: 1, rect: { bottom: 488 } },
   render() {},
-  releaseOpening() {}, restoreReturn() {},
+  releaseOpening() {}, restoreReturn() {}, restoreOpeningPanel() {},
   finishClose() { captionContext.handoff(); captionContext.finished = true; },
   restoreFocus() { throw new Error('Settling must not refocus a gallery that is already scrolling.'); },
   requestAnimationFrame() { return 1; }
 };
 captionContext.position.target = 1;
-vm.createContext(captionContext);
+controllerContext(captionContext);
 vm.runInContext(captionSources + '\n' + selectSource + '\n' + tickSource + '\nthis.selectPhoto = select; this.step = tick;', captionContext);
 captionContext.selectPhoto(0);
 assert.equal(captionContext.photographs[0].caption.classList.contains('is-detail-caption'), true);
@@ -441,7 +570,7 @@ const pull = {
   scrollToPhoto(index) { pull.position.target = index; }
 };
 pull.states = [pull.zoom, pull.pullX, pull.y, pull.shade, pull.press];
-vm.createContext(pull);
+controllerContext(pull);
 vm.runInContext(pullSources + '\n' + frequencySource + '\n' + tickSource, pull);
 pull.beginGesture(100, 200, 0, 1, 'touch', 0);
 pull.moveGesture(100, 210, 16);
@@ -592,7 +721,7 @@ for (const height of [667, 844, 1194]) {
     clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
     sampleVelocity, dismissalOpacity, shouldDismissPull, swipeTarget
   };
-  vm.createContext(phone);
+  controllerContext(phone);
   vm.runInContext(pullSources + '\n' + frequencySource + '\n' + prepare + '\n' + point + '\n' + listeners, phone);
   function event(id, time, dx = 0, dy = 0, clientShift = 0) {
     return { isPrimary: true, button: 0, pointerId: id, pointerType: 'touch', timeStamp: time,
@@ -676,7 +805,7 @@ for (const fps of [30, 60, 120]) {
 // A partially offscreen thumbnail must be reachable without the stage clipping
 // the return. Exercise the real renderer before/after moving its existing node,
 // including horizontal motion and a page that has already been scrolled.
-const returnSources = ['liftReturn', 'restoreReturn', 'render'].map(name => {
+const returnSources = ['liftReturn', 'restoreReturn', 'restoreOpeningPanel', 'render'].map(name => {
   const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
   assert.ok(body, name);
   return body;
@@ -703,7 +832,7 @@ function pressOn(element, type, properties = {}) {
   pressDocument.dispatchEvent(event);
 }
 const returnContext = {
-  returnPanel: null, nativeScroll: false, closing: true, returning: true, pointer: null, wheelDragging: false,
+  returnPanel: null, openingPanel: null, nativeScroll: false, closing: true, returning: true, pointer: null, wheelDragging: false,
   position: spring(2.2, -.4), pullX: spring(22, 180), y: spring(150, -60), zoom: spring(.3, -.2), press: spring(1),
   shade: spring(.4), fade: spring(1), ink: spring(0), caption: spring(0),
   width: 390, height: 700, stride: 414, exposureIndex: -1, revealStarted: -1, touchInput: { matches: true },
@@ -727,7 +856,7 @@ for (let index = 0; index < 5; index++) {
   returnContext.slots.push(slot);
   returnContext.panels.set(index, { element, print: { style: {} }, image: { style: {} }, width: 330, centerY: 350 });
 }
-vm.createContext(returnContext);
+controllerContext(returnContext);
 vm.runInContext(returnSources, returnContext);
 {
   // On opening a later photo, Safari may still display the old scroll offset.
@@ -908,7 +1037,7 @@ const keyboard = { dialog: { open: true }, opening: false, closing: false,
   info: { inert: true },
   dismiss(interruptible) { keyboard.dismissed = { interruptible }; },
   document: { addEventListener(type, listener) { keyboard.press = listener; } } };
-vm.createContext(keyboard);
+controllerContext(keyboard);
 vm.runInContext(keySource, keyboard);
 function keyEvent(key, target = 'stage') {
   return { key, prevented: false, preventDefault() { this.prevented = true; },
@@ -969,7 +1098,7 @@ const touch = { closing: false, dialog: { open: true,
     assert.equal(options.passive, false);
     touch.move = callback;
   } } };
-vm.createContext(touch);
+controllerContext(touch);
 vm.runInContext(touchSource, touch);
 function touchMove(cancelable = true) {
   const event = { cancelable, prevented: false, preventDefault() { this.prevented = true; } };
@@ -1021,7 +1150,7 @@ const lifecycle = {
   restoreFocus() {},
   cancelAnimationFrame() { throw new Error('Releasing modality must not cancel the return animation.'); }
 };
-vm.createContext(lifecycle);
+controllerContext(lifecycle);
 vm.runInContext(lifecycleSources + '\n' + closedSource, lifecycle);
 lifecycle.presentDialog();
 assert.equal(lifecycle.dialog.open, true);
@@ -1130,11 +1259,11 @@ assert.equal((await lifecycle.load(2)).src, 'photo-2.jpg');
   const requests = [], images = [], sourceWrites = [];
   const thumbnail = { ...simpleElement(), getBoundingClientRect: () => ({ left: 24, top: 200, width: 250, height: 180 }) };
   const readiness = {
-    dialog: { ...simpleElement(), open: false, dataset: {}, contains: () => false },
+    dialog: { ...simpleElement(), open: false, dataset: {}, append() {}, contains: () => false },
     closing: false, opening: false, selected: -1, described: -1, prepared: -1, openVersion: 0, frame: 0,
     photographs: [{ print: thumbnail, src: 'photo-0.webp', fallbackSrc: 'photo-0.jpg',
       image: { getAttribute: () => 'photo-0.webp' } }],
-    decoded: new Map(), panels: new Map(), pageContent: [],
+    decoded: new Map(), panels: new Map(), pageContent: [], openingPanel: null, panelAt: () => ({ element: {} }),
     Image: class {
       constructor() { images.push(this); }
       set src(value) { this.currentSource = value; sourceWrites.push(value); }
@@ -1160,7 +1289,7 @@ assert.equal((await lifecycle.load(2)).src, 'photo-2.jpg');
     render() { readiness.rendered++; readiness.selected = 0; readiness.source = thumbnail; thumbnail.style.visibility = 'hidden'; }
   };
   const finishSource = source.match(/  function finishClose\(\) \{[\s\S]*?\n  \}/)[0];
-  vm.createContext(readiness);
+  controllerContext(readiness);
   vm.runInContext(loadSource + '\n' + openSource + '\n' + finishSource, readiness);
   const firstOpen = readiness.open(0, { keyboard: false });
   requests[0].resolve();
@@ -1208,7 +1337,7 @@ assert.equal(fallbackImage.src, 'photo-0.jpg');
       decode() { return new Promise((resolve, reject) => requests.push({ resolve, reject })); }
     }
   };
-  vm.createContext(racing);
+  controllerContext(racing);
   vm.runInContext(loadSource, racing);
   const preload = racing.load(0);
   requests[0].resolve();
@@ -1229,7 +1358,7 @@ const wheelSource = source.match(/  function handleWheel\(event\) \{[\s\S]*?\n  
 const wheel = { closing: true, dialog: { open: true }, wheelGuard: false,
   document: { querySelector() { return null; } },
   finishWheel() { wheel.wheelGuard = false; } };
-vm.createContext(wheel);
+controllerContext(wheel);
 vm.runInContext(wheelSource, wheel);
 for (const momentum of [undefined, false]) {
   wheel.wheelGuard = momentum === false;
@@ -1257,7 +1386,7 @@ for (const momentum of [undefined, false]) {
     window: { removeEventListener() {} },
     dismiss() { sequence.closing = true; }, resumeClosing() { sequence.closing = false; return true; }
   };
-  vm.createContext(sequence);
+  controllerContext(sequence);
   vm.runInContext(wheelFunctions + '\n' + wheelSource, sequence);
   function input(dx, dy, momentum, time) {
     let prevented = false;
@@ -1309,7 +1438,7 @@ const resizing = { dialog: { open: true, clientWidth: 390 }, closing: true, widt
   window: { addEventListener(type, callback) { resizing.resize = callback; } },
   reset(state, value) { state.value = state.target = value; state.velocity = 0; },
   measure() { resizing.measures = (resizing.measures || 0) + 1; }, wake() {} };
-vm.createContext(resizing);
+controllerContext(resizing);
 vm.runInContext(resizeSource, resizing);
 resizing.resize();
 assert.equal(resizing.measures, undefined, 'Safari toolbar movement must not remeasure a running return.');

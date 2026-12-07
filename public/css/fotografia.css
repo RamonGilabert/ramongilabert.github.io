@@ -109,12 +109,12 @@ html:has(.detail[open]) { scrollbar-color: transparent transparent; }
 html:has(.detail[open])::-webkit-scrollbar,
 html:has(.detail[open])::-webkit-scrollbar-track,
 html:has(.detail[open])::-webkit-scrollbar-thumb,
+html:has(.detail[open])::-webkit-scrollbar-button,
 html:has(.detail[open])::-webkit-scrollbar-corner {
   background: transparent;
   border-color: transparent;
   box-shadow: none;
 }
-html:has(.detail[open])::-webkit-scrollbar-button { display: none; }
 
 .print.is-opening::after { opacity: var(--opening-red); transform: none; transition: none; }
 .print.is-opening img { filter: var(--opening-filter); transform: none; transition: none; }

@@ -125,3 +125,8 @@ node tools/test_photographic.mjs
 These cover spring continuity, recorded physical/momentum wheel sequences, one-photo targets, zero-inertia release, vertical pull direction and reversal, closing tint, analytical spacing across viewport shapes, distinct photo/text staggering and exit easing, cached entrances, direct-photo initialization, ignored retired preferences, and reduced motion.
 
 Photographs use the same temporary WebGL renderer in every browser, including direct photo arrivals. It preserves the original exposure, saturation, and tint curve in sRGB, with premultiplied alpha to avoid brightening translucent pixels in Safari. Text keeps its original small SVG grain mask. GPU resources are released on completion, cancellation, and detail close; unavailable contexts use the original SVG effect. The photograph stagger is 200ms. Captions start 1400ms after their own photograph, use the same 200ms stagger, and finish alongside it. Initial hiding never uses the normal caption opacity transition.
+
+
+### Vertical-scroll opening and high refresh rate transforms
+
+Thumbnail openings use a temporary panel directly in the absolute dialog so a stale horizontal scroll commit cannot displace the first image after vertically scrolling the gallery. The same panel returns to its carousel slot at settlement or a horizontal browse. Opening and return transforms can run as compositor Web Animations sampled from the existing spring equations at 120 Hz. Input still interrupts the same canonical spring state; reduced motion and unavailable Web Animations use the existing inline renderer. This is high refresh rate eligibility, not a guaranteed device frame rate.

@@ -28,6 +28,7 @@ jobs:
         run: |
           node --check public/js/fotografia-detail.js
           node tools/test_fotografia_motion.mjs
+          node tools/test_fotografia_compositor.mjs
           node tools/test_fotografia_detail.mjs
           node tools/test_fotografia_return_feel.mjs
           node tools/test_fotografia_links.mjs

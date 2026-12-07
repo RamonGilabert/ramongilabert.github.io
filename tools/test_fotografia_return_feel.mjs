@@ -4,6 +4,16 @@ import vm from 'node:vm';
 import { advanceSpring, dismissalOpacity, sampleVelocity, shouldDismissPull, swipeTarget, retargetReturn } from '../public/js/fotografia-motion.js';
 
 const source = await fs.readFile(new URL('../public/js/fotografia-detail.js', import.meta.url), 'utf8');
+
+// These controller tests advance the canonical spring clock themselves. The
+// independent compositor suite verifies its optional presentation animations.
+function controllerContext(context) {
+  context.syncMotion ??= () => {};
+  context.syncCompositor ??= () => {};
+  context.clearCompositor ??= () => {};
+  return vm.createContext(context);
+}
+
 function extract(name) {
   const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
   assert.ok(body, 'The detail controller exposes ' + name + ' for this regression.');
@@ -27,7 +37,7 @@ function returning({ x = 80, y = 150, vx = 600, vy = 1000, reduced = false } = {
     finishClose() { context.finished = true; }
   };
   context.states = ['position', 'zoom', 'pullX', 'y', 'shade', 'press', 'fade', 'ink', 'caption'].map(key => context[key]);
-  vm.createContext(context);
+  controllerContext(context);
   vm.runInContext(tickFunctions, context);
   return context;
 }
@@ -77,7 +87,7 @@ function pulled(width, height, distance, timeFactor = 1) {
   Object.assign(context, { width, height, stride: width + 24,
     closing: false, returning: false, sampleVelocity, dismissalOpacity,
     wake() {}, stopScroll() {}, select() {}, exposureProgress() { return 1; },
-    settings: { red: false }, returnPanel: null, returnedCaption: null,
+    settings: { red: false }, returnPanel: null, openingPanel: null, returnedCaption: null,
     stage: {}, backdrop: { style: {} }, track: { style: {} },
     close: { style: {} }, info: { style: {} }, decoded: new Map() });
   context.dialog.style = {};
@@ -350,7 +360,7 @@ for (const fps of [30, 60, 120]) {
     width: 390, pullX: spring(27), y: spring(112),
     photographs: [{ ratio: .75 }], origin: { index: 0, rect: { left: 86, top: 410, bottom: 597.5, width: 250 } }
   };
-  vm.createContext(context);
+  controllerContext(context);
   vm.runInContext(positionCaption, context);
   const panel = { width: 342, centerY: 350 };
   for (const frame of [

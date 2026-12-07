@@ -3,6 +3,7 @@ import { createExposure } from './photographic.js?v=47';
 import { settings, pressFeedback } from './site.js?v=70';
 import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=2';
 import { printPurchaseURL } from './contact.js?v=94';
+import { createSpringCompositor } from './fotografia-compositor.js?v=1';
 
 // One spring loop owns the photograph and its presentation. Browsers without
 // wheel momentum phases can fall back to their native horizontal scroller.
@@ -22,6 +23,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   const pageContent = [...document.body.children].filter(element => element !== dialog && !element.inert);
   const touchInput = window.matchMedia('(any-pointer: coarse)');
   const panels = new Map();
+  const compositor = createSpringCompositor();
   const decoded = new Map();
   const trackpad = createDismissGesture();
   const wheelSwipe = createWheelSwipe();
@@ -51,6 +53,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   let exposureIndex = -1, exposureRed = 1;
   let returnedCaption = null;
   let returnPanel = null;
+  let openingPanel = null;
   let wheelGuard = false, wheelPulling = false, wheelTimer = 0;
   let nativeScroll = false;
   let wheelDragging = false;
@@ -182,9 +185,11 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function liftReturn(index) {
+    clearCompositor();
     // A thumbnail can extend under Safari's toolbar. Its returning image must
     // leave the horizontal scroller to reach it while the page scrolls.
     const panel = panelAt(index);
+    openingPanel = null;
     const releasePress = pressFeedback.bind(photographs[index].print, press, wake);
     returnPanel = { index, panel, releasePress, scroll: window.scrollY, lastScroll: window.scrollY };
     dialog.style.top = window.scrollY + 'px';
@@ -194,6 +199,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   function restoreReturn() {
     if (!returnPanel) return;
+    clearCompositor();
     const { index, panel } = returnPanel;
     returnPanel.releasePress();
     const travel = 1 - zoom.value;
@@ -280,6 +286,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   // Reveal the actual print in the same frame that removes its modal copy.
   // The dialog's queued close event is too late for this visual handoff.
   function handoff() {
+    restoreOpeningPanel();
     restoreReturn();
     releaseOpening();
     restoreSource();
@@ -375,6 +382,62 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     return panel;
   }
 
+  function restoreOpeningPanel() {
+    if (!openingPanel) return;
+    clearCompositor();
+    slots[openingPanel.index].append(openingPanel.panel.element);
+    openingPanel = null;
+  }
+
+  function clearCompositor() {
+    compositor.clear();
+  }
+
+  function syncCompositor(now) {
+    // Native scrolling owns horizontal travel. Direct gestures remain tied
+    // to their input samples; only predictable spring tails are accelerated.
+    if (reducedMotion.matches || pointer || nativeScroll || wheelDragging || wheelPulling ||
+        revealStarted >= 0 || coverStarted >= 0 || Math.abs(position.value - position.target) > .001) {
+      clearCompositor();
+      return;
+    }
+    const index = Math.round(position.value);
+    const panel = panels.get(index);
+    if (!panel || index !== origin.index) { clearCompositor(); return; }
+    // DOMRect coordinates are prototype accessors in browsers, not enumerable
+    // own properties. Copy them explicitly for the sampled projection.
+    const { left, top, width: originWidth, height: originHeight } = origin.rect;
+    const rect = { left, top, width: originWidth, height: originHeight };
+    const extent = touchInput.matches ? Math.max(width, height) : height;
+    const shrink = touchInput.matches ? .42 : .24;
+    const offset = returnPanel?.panel === panel || openingPanel?.panel === panel ? (index - position.value) * stride : 0;
+    const key = [index, rect.left, rect.top, rect.width, rect.height, width, panel.width, panel.centerY,
+      extent, shrink, offset, closing, returning];
+    const specification = state => ({ state, frequency: frequency(state),
+      damping: touchInput.matches && (state === zoom || closing && returning && (state === y || state === pullX)) ? (closing ? .84 : .81) : 1,
+      min: state === y && !(closing && returning) ? 0 : -Infinity });
+    compositor.update(panel.print, key, [zoom, press, y].map(specification), ([z, p, vertical]) => {
+      const travel = 1 - z.value;
+      const scale = (1 + (rect.width / panel.width - 1) * travel) * p.value *
+        (1 - shrink * clamp(vertical.value / extent, 0, 1));
+      const dx = (rect.left + rect.width * .5 - width * .5) * travel;
+      const dy = (rect.top + rect.height * .5 - panel.centerY) * travel;
+      return { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + scale + ')' };
+    }, now);
+    compositor.update(panel.element, key, [pullX, y].map(specification), ([horizontal, vertical]) =>
+      ({ transform: 'translate3d(' + (offset + horizontal.value) + 'px,' + vertical.value + 'px,0)' }), now);
+  }
+
+  function syncMotion() {
+    // Sample the same spring at the input timestamp before taking ownership
+    // away from the compositor, preserving the displayed pose and velocity.
+    if (!compositor.size) { clearCompositor(); return; }
+    cancelAnimationFrame(frame);
+    frame = 0;
+    tick(performance.now());
+    clearCompositor();
+  }
+
   function render(now) {
     if (returnPanel && returnPanel.lastScroll !== window.scrollY) {
       // The absolute return layer scrolls with the document. Retarget only its
@@ -396,6 +459,10 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     const browsing = pointer?.axis === 'x' || wheelDragging || nativeScroll || Math.abs(position.value - position.target) > .001;
     const pulling = closing && returning || pointer?.axis === 'y' || pullX.value !== 0 && !browsing;
     const showNeighbors = !pulling && (browsing || Math.abs(position.value - current) > .001);
+    // The opening bitmap must not depend on the newly shown scroller's async
+    // scrollLeft commit. Keep it in page coordinates until the opening lands
+    // or a real horizontal gesture needs the carousel.
+    if (openingPanel && (showNeighbors || closing || zoom.value === 1 && zoom.velocity === 0)) restoreOpeningPanel();
     const openingCover = !closing && !showNeighbors && shade.value < .999 && current === origin.index;
     const progress = exposureProgress(now);
     const red = settings.red ? exposureRed * (closing ? closingTintAt(frozenProgress, progress, now - closingStarted) : 1) : 0;
@@ -410,7 +477,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
       const scale = (1 + (origin.rect.width / panel.width - 1) * travel) * press.value * pullScale;
       const dx = (origin.rect.left + origin.rect.width * .5 - width * .5) * travel;
       const dy = (origin.rect.top + origin.rect.height * .5 - panel.centerY) * travel;
-      const offset = returnPanel?.panel === panel ? (index - position.value) * stride : 0;
+      const offset = returnPanel?.panel === panel || openingPanel?.panel === panel ? (index - position.value) * stride : 0;
       panel.element.style.visibility = index === current || showNeighbors ? '' : 'hidden';
       panel.element.style.transform = 'translate3d(' + (offset + pullX.value) + 'px,' + y.value + 'px,0)';
       if (panel.active !== (index === current)) {
@@ -440,11 +507,17 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     // Hand off only after the replacement has its geometry and visibility in
     // this same render, including a reused image on the second opening.
     if (!closing) select(current);
+    syncCompositor(now);
   }
 
   function tick(now) {
     frame = 0;
-    const seconds = clamp((now - previousTime) / 1000, 0, .05);
+    // An input sampled during this rendering opportunity can be newer than
+    // its queued rAF timestamp. Never move the shared spring clock backward.
+    now = Math.max(now, previousTime);
+    // Exact spring integration stays aligned with the compositor's wall clock
+    // even when the main thread misses a frame.
+    const seconds = Math.max(0, (now - previousTime) / 1000);
     previousTime = now;
     let moving = false;
     const developed = position.target !== exposureIndex || (openingEffect === 'detail' ? exposureProgress(now) > .72 : zoom.value > .94);
@@ -495,15 +568,18 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   function wake() {
     if (!frame && dialog.open && !opening) {
-      previousTime = performance.now();
+      if (!compositor.size) previousTime = performance.now();
       frame = requestAnimationFrame(tick);
     }
   }
 
   async function open(index, options = {}) {
-    const interrupting = dialog.open && closing;
+    let interrupting = dialog.open && closing;
     if (index < 0 || index >= photographs.length || dialog.open && !interrupting) return;
-    if (interrupting && index === selected && !opening) { resumeClosing(true); return; }
+    if (interrupting && index === selected && !opening && resumeClosing(true)) return;
+    syncMotion();
+    clearCompositor();
+    interrupting = dialog.open && closing;
     if (opening || interrupting) releaseOpening();
     opening = true;
     prepared = -1;
@@ -555,7 +631,13 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     presentDialog();
     describe(index);
     measure();
-    render(performance.now());
+    if (openingEffect !== 'detail' && !reducedMotion.matches) {
+      const panel = panelAt(index);
+      openingPanel = { index, panel };
+      dialog.append(panel.element);
+    }
+    previousTime = performance.now();
+    render(previousTime);
     fadeOpeningTint(panels.get(index), appearance);
     stage.focus({ preventScroll: true });
     wake();
@@ -563,6 +645,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   function navigate(direction) {
     if (!dialog.open || closing && !resumeClosing()) return;
+    syncMotion();
     if (pointer) endGesture(performance.now(), true);
     settleWheel();
     fade.target = 1;
@@ -576,6 +659,8 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function resumeClosing(freshInput = false) {
     if (!closing) return true;
     if (!closeCanInterrupt && !freshInput) return false;
+    syncMotion();
+    if (!dialog.open) return false;
     if (opening) { opening = false; openVersion++; releaseOpening(); }
     const now = performance.now();
     const progress = exposureProgress(now);
@@ -598,6 +683,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   }
 
   function dismiss(interruptible = true) {
+    syncMotion();
     if (opening) {
       opening = false;
       openVersion++;
@@ -783,6 +869,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   stage.addEventListener('pointerdown', function(event) {
     if (event.target.closest('.detail-ui') || !event.isPrimary || event.button !== 0 || !dialog.open || closing) return;
+    syncMotion();
     const point = { x: event.clientX, y: event.clientY };
     const screen = event.pointerType === 'touch' && Number.isFinite(event.screenX) && Number.isFinite(event.screenY) ?
       { x: event.screenX, y: event.screenY, scale: window.visualViewport?.scale || 1 } : null;
@@ -859,6 +946,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     // A new finger movement belongs to the page once detail has closed. Only
     // the old inertial tail remains owned by the dismissed photograph.
     if (!dialog.open && event.momentum === false) { finishWheel(); return; }
+    syncMotion();
     wheelGuard = true;
     clearTimeout(wheelTimer);
     wheelTimer = setTimeout(finishWheel, trackpad.idle);
@@ -939,6 +1027,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     dialog.removeAttribute('aria-modal');
     pageContent.forEach(element => { element.inert = false; });
     cancelAnimationFrame(frame); frame = 0;
+    clearCompositor();
     clearOpeningTint();
     handoff();
     pointer = null; closing = false; selected = described = -1;
@@ -997,6 +1086,8 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     // the measured image frame until a genuine width/orientation change.
     if (!dialog.open || dialog.clientWidth === width &&
         (closing || pointer || touchInput.matches || width <= 700)) return;
+    syncMotion();
+    clearCompositor();
     measure();
     if (!closing) reset(zoom, 1);
     wake();
@@ -1006,10 +1097,11 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     finishWheel();
   });
   reducedMotion.addEventListener('change', function() {
+    clearCompositor();
     if (reducedMotion.matches) { clearOpeningTint(); coverStarted = revealStarted = -1; if (!closing) shade.target = 1; }
     wake();
   });
-  window.addEventListener('pagehide', clearOpeningTint);
+  window.addEventListener('pagehide', function() { clearOpeningTint(); clearCompositor(); });
 
   return { open: open, close: () => dismiss(false), preload: load, get isOpen() { return dialog.open || opening; } };
 }
