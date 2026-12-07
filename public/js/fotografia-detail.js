@@ -4,6 +4,7 @@ import { settings, pressFeedback } from './site.js?v=70';
 import { measureLightbox, fitLightboxPhoto } from './lightbox-layout.js?v=2';
 import { printPurchaseURL } from './contact.js?v=94';
 import { createSpringCompositor } from './fotografia-compositor.js?v=1';
+import { createModalGuard } from './fotografia-modal-guard.js?v=1';
 
 // One spring loop owns the photograph and its presentation. Browsers without
 // wheel momentum phases can fall back to their native horizontal scroller.
@@ -59,6 +60,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   let wheelDragging = false;
   let openingTint = null;
   let prepared = -1;
+  const modalGuard = createModalGuard(dialog, stage, pageContent, () => dialog.open && !closing);
 
   function reset(state, value) {
     state.value = state.target = value;
@@ -161,7 +163,9 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     dialog.open = true;
     window.addEventListener('wheel', handleWheel, { capture: true, passive: false });
     dialog.setAttribute('aria-modal', 'true');
-    pageContent.forEach(element => { element.inert = true; });
+    // Keep interaction and accessibility inside the dialog without changing
+    // inherited inert styles across every scrolled photograph.
+    modalGuard.isolate();
   }
 
   function prepareGallery(index) {
@@ -180,7 +184,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     dialog.classList.add('is-closing');
     releaseWheelListener();
     dialog.setAttribute('aria-modal', 'false');
-    pageContent.forEach(element => { element.inert = false; });
+    modalGuard.release();
     restoreFocus();
   }
 
@@ -269,6 +273,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
 
   function releaseReturnedCaption() {
     if (!returnedCaption) return;
+    compositor.remove(returnedCaption);
     revealReturnedCaption();
     returnedCaption.style.translate = '';
     returnedCaption = null;
@@ -406,26 +411,47 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (!panel || index !== origin.index) { clearCompositor(); return; }
     // DOMRect coordinates are prototype accessors in browsers, not enumerable
     // own properties. Copy them explicitly for the sampled projection.
-    const { left, top, width: originWidth, height: originHeight } = origin.rect;
-    const rect = { left, top, width: originWidth, height: originHeight };
+    const { left, top, bottom, width: originWidth, height: originHeight } = origin.rect;
+    const rect = { left, top, bottom, width: originWidth, height: originHeight };
+    const ratio = photographs[index].ratio;
     const extent = touchInput.matches ? Math.max(width, height) : height;
     const shrink = touchInput.matches ? .42 : .24;
     const offset = returnPanel?.panel === panel || openingPanel?.panel === panel ? (index - position.value) * stride : 0;
-    const key = [index, rect.left, rect.top, rect.width, rect.height, width, panel.width, panel.centerY,
+    const key = [index, rect.left, rect.top, rect.bottom, rect.width, rect.height, ratio, width, panel.width, panel.centerY,
       extent, shrink, offset, closing, returning];
     const specification = state => ({ state, frequency: frequency(state),
       damping: touchInput.matches && (state === zoom || closing && returning && (state === y || state === pullX)) ? (closing ? .84 : .81) : 1,
       min: state === y && !(closing && returning) ? 0 : -Infinity });
-    compositor.update(panel.print, key, [zoom, press, y].map(specification), ([z, p, vertical]) => {
+    const geometry = ([z, p, vertical]) => {
       const travel = 1 - z.value;
       const scale = (1 + (rect.width / panel.width - 1) * travel) * p.value *
         (1 - shrink * clamp(vertical.value / extent, 0, 1));
       const dx = (rect.left + rect.width * .5 - width * .5) * travel;
       const dy = (rect.top + rect.height * .5 - panel.centerY) * travel;
+      return { scale, dx, dy };
+    };
+    compositor.update(panel.print, key, [zoom, press, y].map(specification), snapshot => {
+      const { scale, dx, dy } = geometry(snapshot);
       return { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + scale + ')' };
     }, now);
     compositor.update(panel.element, key, [pullX, y].map(specification), ([horizontal, vertical]) =>
       ({ transform: 'translate3d(' + (offset + horizontal.value) + 'px,' + vertical.value + 'px,0)' }), now);
+    if (closing && returning) {
+      // Text follows the same intermediate compositor frames as the photo.
+      // Leave its existing reveal timing alone and translate without scaling.
+      if (returnedCaption) compositor.update(returnedCaption, key, [zoom, press, y, pullX].map(specification), snapshot => {
+        const { scale, dx, dy } = geometry(snapshot);
+        const [, , vertical, horizontal] = snapshot;
+        const captionLeft = width * .5 + dx + horizontal.value + offset - panel.width * scale * .5;
+        const captionBottom = panel.centerY + dy + vertical.value + panel.width * ratio * scale * .5;
+        return { translate: (captionLeft - rect.left) + 'px ' + (captionBottom - rect.bottom) + 'px' };
+      }, now);
+      compositor.update(info, key, [pullX, y, caption].map(specification), ([horizontal, vertical, text]) =>
+        ({ transform: 'translate3d(' + horizontal.value + 'px,' + vertical.value + 'px,0)', opacity: text.value }), now);
+    } else {
+      if (returnedCaption) compositor.remove(returnedCaption);
+      compositor.remove(info);
+    }
   }
 
   function syncMotion() {
@@ -1025,7 +1051,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     if (dialog.open || opening || selected < 0) return;
     releaseWheelListener();
     dialog.removeAttribute('aria-modal');
-    pageContent.forEach(element => { element.inert = false; });
+    modalGuard.release();
     cancelAnimationFrame(frame); frame = 0;
     clearCompositor();
     clearOpeningTint();

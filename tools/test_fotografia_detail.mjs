@@ -13,6 +13,8 @@ function controllerContext(context) {
   context.syncMotion ??= () => {};
   context.syncCompositor ??= () => {};
   context.clearCompositor ??= () => {};
+  context.compositor ??= { remove() {} };
+  context.modalGuard ??= { isolate() {}, release() {} };
   return vm.createContext(context);
 }
 
@@ -1125,7 +1127,12 @@ assert.ok(closedSource);
 const layerClasses = new Set();
 const queuedCloses = [];
 const lifecycle = {
-  pageContent: [{ inert: false }, { inert: false }],
+  pageContent: Array.from({ length: 2 }, () => ({ get inert() { return false; },
+    set inert(_) { throw new Error('Opening and closing cannot invalidate every gallery photograph with inherited inert styles.'); } })),
+  modalGuard: {
+    isolate() { lifecycle.isolated = true; },
+    release() { lifecycle.isolated = false; }
+  },
   closing: false, wheelGuard: false, handleWheel() {},
   dialog: { open: false, attributes: {}, style: { top: '421px' },
     classList: { add(name) { layerClasses.add(name); }, remove(name) { layerClasses.delete(name); } },
@@ -1155,14 +1162,14 @@ vm.runInContext(lifecycleSources + '\n' + closedSource, lifecycle);
 lifecycle.presentDialog();
 assert.equal(lifecycle.dialog.open, true);
 assert.equal(lifecycle.dialog.attributes['aria-modal'], 'true');
-assert.ok(lifecycle.pageContent.every(element => element.inert), 'The gallery is inaccessible while the lightbox is active.');
+assert.equal(lifecycle.isolated, true, 'The gallery is inaccessible while the lightbox is active.');
 assert.equal(lifecycle.window.wheel, lifecycle.handleWheel);
 lifecycle.closing = true;
 lifecycle.releaseDialog();
 assert.equal(lifecycle.window.wheel, undefined, 'A tap dismissal immediately releases ordinary wheel scrolling.');
 assert.equal(lifecycle.dialog.open, true);
 assert.equal(lifecycle.dialog.attributes['aria-modal'], 'false');
-assert.ok(lifecycle.pageContent.every(element => !element.inert), 'The page stops being inert at the start of dismissal.');
+assert.equal(lifecycle.isolated, false, 'The page accepts fresh input at the start of dismissal.');
 assert.equal(layerClasses.has('is-closing'), true);
 assert.equal(lifecycle.window.scrollY, 421);
 assert.equal(queuedCloses.length, 0, 'Starting the return does not close and reopen the rendered dialog.');
@@ -1179,7 +1186,7 @@ lifecycle.closing = false;
 lifecycle.window.scrollY = 521;
 lifecycle.presentDialog();
 assert.equal(lifecycle.dialog.style.top, '521px', 'Reopening anchors at the current page position.');
-assert.ok(lifecycle.pageContent.every(element => element.inert), 'An interrupted return contains focus again immediately.');
+assert.equal(lifecycle.isolated, true, 'An interrupted return contains focus again immediately.');
 assert.equal(layerClasses.has('is-closing'), false);
 assert.equal(queuedCloses.length, 0);
 // A completed return still queues a close event. A new image can open first.
