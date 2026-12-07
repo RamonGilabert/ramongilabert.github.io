@@ -158,14 +158,18 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
   function presentDialog() {
     // Keep one ordinary page layer. showModal() creates a viewport backdrop
     // and changes Safari's page compositing, even with an absolute dialog.
+    // Stage the actual spring values before opening can trigger style/layout.
+    // Otherwise the first focus/measurement can expose an opaque white cover
+    // before render() resets it to transparent and starts the opening fade.
+    backdrop.style.opacity = shade.value;
+    track.style.opacity = fade.value;
+    close.style.opacity = ink.value;
+    info.style.opacity = caption.value;
     dialog.style.top = window.scrollY + 'px';
     dialog.classList.remove('is-closing');
     dialog.open = true;
     window.addEventListener('wheel', handleWheel, { capture: true, passive: false });
     dialog.setAttribute('aria-modal', 'true');
-    // Keep interaction and accessibility inside the dialog without changing
-    // inherited inert styles across every scrolled photograph.
-    modalGuard.isolate();
   }
 
   function prepareGallery(index) {
@@ -665,7 +669,9 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     previousTime = performance.now();
     render(previousTime);
     fadeOpeningTint(panels.get(index), appearance);
-    stage.focus({ preventScroll: true });
+    // Focus may flush layout. Move it only after the first visible frame is
+    // fully prepared; isolation also blocks background input immediately.
+    modalGuard.isolate();
     wake();
   }
 
@@ -704,6 +710,7 @@ export function createDetail(photographs, reducedMotion, beforeOpen, ensurePhoto
     holdReturnedCaption(position.target);
     zoom.target = shade.target = press.target = fade.target = 1;
     pullX.target = y.target = 0;
+    modalGuard.isolate();
     wake();
     return true;
   }

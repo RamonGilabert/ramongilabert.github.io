@@ -132,6 +132,8 @@ Photographs use the same temporary WebGL renderer in every browser, including di
 Thumbnail openings use a temporary panel directly in the absolute dialog so a stale horizontal scroll commit cannot displace the first image after vertically scrolling the gallery. The same panel returns to its carousel slot at settlement or a horizontal browse. Opening and return transforms can run as compositor Web Animations sampled from the existing spring equations at 120 Hz. Input still interrupts the same canonical spring state; reduced motion and unavailable Web Animations use the existing inline renderer. This is high refresh rate eligibility, not a guaranteed device frame rate.
 
 
-### iOS gallery paint fallback
+### Gallery scrolling and opening preparation
 
-iPhone and iPad galleries keep their cached positions in ordinary page painting instead of separate scroll-driven transform layers. Absolute left/top preserves the same photo geometry and parallax; relative top preserves the intro drift. The mode is selected on arrival and never changes when opening a photo. Native page scrolling and detail compositor animations remain in place; extra gallery drift follows the JavaScript frame cadence. Other platforms retain native scroll timelines.
+Native scroll timelines own gallery parallax on supporting browsers, including iOS. The temporary iOS left/top fallback was removed after Ramon reported choppy scrolling and continued flashes. Unsupported browsers keep the existing coalesced JavaScript fallback.
+
+Before setting the detail dialog open, stage its current backdrop and UI opacity values. The backdrop defaults to transparent in CSS; a fresh opening uses zero, reduced motion uses one, and an interrupted return preserves its current shade. Focus and modal isolation run after the initial photo geometry and opacity are rendered. This prevents focus/layout from observing an opaque cover before the opening fade begins.

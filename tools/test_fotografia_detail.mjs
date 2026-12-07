@@ -21,7 +21,8 @@ function controllerContext(context) {
 const resume = source.match(/  function resumeClosing\(freshInput = false\) \{[\s\S]*?\n  \}/)?.[0];
 const pointerDown = source.match(/  stage.addEventListener\('pointerdown', function\(event\) \{[\s\S]*?\n  \}\);/)?.[0];
 const openSource = source.match(/  async function open\(index, options = \{\}\) \{[\s\S]*?\n  \}/)?.[0];
-assert.ok(resume && pointerDown && openSource);
+const presentSource = source.match(/  function presentDialog\(\) \{[\s\S]*?\n  \}/)?.[0];
+assert.ok(resume && pointerDown && openSource && presentSource);
 
 const spring = (value, velocity = 0) => ({ value, velocity, target: 0 });
 const context = {
@@ -59,6 +60,25 @@ assert.equal(context.pullX.velocity, 70, 'A diagonal return can be interrupted w
 assert.equal(context.pullX.target, 0);
 assert.equal(context.zoom.target, 1);
 assert.equal(context.shade.target, 1);
+
+// Resuming an already-visible return preserves its shade and restores modal
+// focus only after the return state and spring targets have been updated.
+{
+  const order = [];
+  context.closing = context.returning = true;
+  context.presentDialog = () => { order.push('present'); };
+  context.modalGuard.isolate = () => {
+    assert.equal(context.closing, false);
+    assert.equal(context.returning, false);
+    assert.equal(context.shade.value, .3);
+    assert.equal(context.shade.target, 1);
+    assert.equal(context.zoom.target, 1);
+    order.push('isolate');
+  };
+  context.wake = () => { order.push('wake'); };
+  context.resume(true);
+  assert.deepEqual(order, ['present', 'isolate', 'wake']);
+}
 
 // The closing layer does not capture a fresh swipe or reopen the old image.
 // Native gallery links now receive taps directly, without manual hit testing.
@@ -198,6 +218,64 @@ pending.get(0)({});
 await pendingFresh;
 assert.equal(openingContext.rendered, 2, 'The last fresh tap wins even when the first decode finishes later.');
 openingContext.dialog.open = true;
+
+// Exercise the actual opener and presentation together. A newly exposed
+// backdrop must already have the right opacity before display/layout/focus,
+// and focus must wait until the photo's first rendered frame is prepared.
+for (const mode of [
+  { name: 'fresh', interrupted: false, reduced: false, opacity: 0 },
+  { name: 'reduced motion', interrupted: false, reduced: true, opacity: 1 },
+  { name: 'interrupted return', interrupted: true, reduced: false, opacity: .35 }
+]) {
+  const order = [];
+  let shown = mode.interrupted;
+  const panel = { element: {} };
+  const presentation = {
+    ...openingContext, closing: mode.interrupted, opening: false, selected: mode.interrupted ? 1 : -1,
+    openVersion: 0, frame: 0, reducedMotion: { matches: mode.reduced },
+    photographs: [openingContext.photographs[0]], panels: new Map([[0, panel]]),
+    backdrop: { style: { opacity: 1 } }, track: { style: {} }, close: { style: {} }, info: { style: {} },
+    dialog: { ...simpleElement(), dataset: {}, append() {},
+      get open() { return shown; },
+      set open(value) { assertStaged('display'); shown = value; order.push('open'); }
+    },
+    window: { scrollY: 521, addEventListener() {} }, handleWheel() {},
+    stage: { classList: { remove() {} }, focus(options) {
+      assert.equal(options.preventScroll, true);
+      assert.ok(order.includes('render'), 'Focus must not expose an unprepared photo layer.');
+      assertStaged('focus'); order.push('focus');
+    } },
+    modalGuard: { isolate() {
+      assert.ok(order.includes('render'), 'Modal isolation must follow the first render.');
+      order.push('isolate'); presentation.stage.focus({ preventScroll: true });
+    }, release() {} },
+    load: async () => ({}), handoff() {}, panelAt: () => panel,
+    measurePhoto: () => ({ left: 24, top: 100, width: 250, height: 180, bottom: 280 }),
+    describe() { assertStaged('description'); order.push('describe'); },
+    measure() { assertStaged('measurement'); order.push('measure'); },
+    render() { assertStaged('render'); order.push('render'); },
+    fadeOpeningTint() { order.push('tint'); },
+    wake() { order.push('wake'); }
+  };
+  for (const name of ['position', 'zoom', 'pullX', 'y', 'press', 'fade', 'ink', 'caption']) presentation[name] = spring(.7);
+  presentation.shade = spring(mode.interrupted ? .35 : .7, mode.interrupted ? -.2 : 0);
+  function assertStaged(step) {
+    assert.equal(presentation.backdrop.style.opacity, mode.opacity, `${mode.name}: the cover is staged before ${step}.`);
+    assert.equal(presentation.track.style.opacity, 1, `${mode.name}: the photo track is staged before ${step}.`);
+    assert.equal(presentation.close.style.opacity, 0, `${mode.name}: the close control is staged before ${step}.`);
+    assert.equal(presentation.info.style.opacity, 0, `${mode.name}: text is staged before ${step}.`);
+  }
+  controllerContext(presentation);
+  vm.runInContext(presentSource + '\n' + openSource, presentation);
+  await presentation.open(0, { keyboard: false });
+  assert.deepEqual(order, ['open', 'describe', 'measure', 'render', 'tint', 'isolate', 'focus', 'wake']);
+  assert.equal(presentation.shade.velocity, mode.interrupted ? -.2 : 0,
+    'Staging preserves the live interrupted backdrop spring.');
+  assert.equal(presentation.dialog.style.top, '521px');
+}
+const galleryCSS = await fs.readFile(new URL('../public/css/fotografia.css', import.meta.url), 'utf8');
+assert.match(galleryCSS.match(/\.detail-background\s*\{[^}]*\}/)?.[0] || '', /\bopacity:\s*0\s*;/,
+  'An uninitialized backdrop must be transparent before the first presentation.');
 
 // The very first opening after a scroll uses the current parallax position,
 // even if decoding spans another scroll and the DOM retains its old sample.
@@ -1133,6 +1211,8 @@ const lifecycle = {
     isolate() { lifecycle.isolated = true; },
     release() { lifecycle.isolated = false; }
   },
+  backdrop: { style: {} }, track: { style: {} }, close: { style: {} }, info: { style: {} },
+  shade: spring(.35), fade: spring(1), ink: spring(.1), caption: spring(.2),
   closing: false, wheelGuard: false, handleWheel() {},
   dialog: { open: false, attributes: {}, style: { top: '421px' },
     classList: { add(name) { layerClasses.add(name); }, remove(name) { layerClasses.delete(name); } },
@@ -1162,7 +1242,14 @@ vm.runInContext(lifecycleSources + '\n' + closedSource, lifecycle);
 lifecycle.presentDialog();
 assert.equal(lifecycle.dialog.open, true);
 assert.equal(lifecycle.dialog.attributes['aria-modal'], 'true');
-assert.equal(lifecycle.isolated, true, 'The gallery is inaccessible while the lightbox is active.');
+assert.notEqual(lifecycle.isolated, true, 'Presentation stages the layer without moving focus before rendering.');
+assert.equal(lifecycle.backdrop.style.opacity, .35);
+assert.equal(lifecycle.track.style.opacity, 1);
+assert.equal(lifecycle.close.style.opacity, .1);
+assert.equal(lifecycle.info.style.opacity, .2);
+// The opener/resume tests above cover the caller's safe isolation point.
+lifecycle.modalGuard.isolate();
+assert.equal(lifecycle.isolated, true, 'The rendered lightbox contains gallery input.');
 assert.equal(lifecycle.window.wheel, lifecycle.handleWheel);
 lifecycle.closing = true;
 lifecycle.releaseDialog();
@@ -1186,7 +1273,9 @@ lifecycle.closing = false;
 lifecycle.window.scrollY = 521;
 lifecycle.presentDialog();
 assert.equal(lifecycle.dialog.style.top, '521px', 'Reopening anchors at the current page position.');
-assert.equal(lifecycle.isolated, true, 'An interrupted return contains focus again immediately.');
+assert.equal(lifecycle.isolated, false, 'Reanchoring alone must not focus before the caller is ready.');
+lifecycle.modalGuard.isolate();
+assert.equal(lifecycle.isolated, true, 'The interrupted return contains focus again at its caller\'s isolation point.');
 assert.equal(layerClasses.has('is-closing'), false);
 assert.equal(queuedCloses.length, 0);
 // A completed return still queues a close event. A new image can open first.

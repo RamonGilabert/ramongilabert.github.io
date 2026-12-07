@@ -154,6 +154,7 @@ html:has(.detail[open])::-webkit-scrollbar-corner {
   inset: calc(-1 * max(env(safe-area-inset-top, 0px), 100lvh - 100svh)) 0
     calc(-1 * max(env(safe-area-inset-bottom, 0px), 100lvh - 100svh));
   background: var(--detail-paper);
+  opacity: 0;
   /* Keep the animated cover on its own layer while Safari repaints the scrolled gallery. */
   will-change: opacity;
   pointer-events: none;

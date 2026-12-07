@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import { followingTop, parallaxRange, mobileSpeeds, usesPagePaint } from '../public/js/fotografia-layout.js';
-import { settle, transitionPlans } from '../public/js/fotografia-motion.js';
+import { followingTop, parallaxRange, mobileSpeeds } from '../public/js/fotografia-layout.js';
 
 const source = await fs.readFile(new URL('../public/js/fotografia.js', import.meta.url), 'utf8');
-const functions = ['layout', 'paintIntroduction', 'paint', 'requestFrame', 'scrollFrame', 'driftAt', 'scrollFor', 'draw', 'measurePhoto', 'changeView', 'hasCaptions'].map(name => {
+const functions = ['layout', 'paintIntroduction', 'paint', 'requestFrame', 'scrollFrame', 'driftAt', 'scrollFor', 'draw', 'measurePhoto'].map(name => {
   const body = source.match(new RegExp('  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}'))?.[0];
   assert.ok(body, name);
   return body;
@@ -13,18 +12,18 @@ const functions = ['layout', 'paintIntroduction', 'paint', 'requestFrame', 'scro
 const resize = source.match(/  window.addEventListener\('resize', function\(\) \{[\s\S]*?\n  \}, \{ passive: true \}\);/)?.[0];
 assert.ok(resize);
 
-function fixture(width, touch, timelines = true, pagePaint = false) {
+function fixture(width, touch, timelines = true) {
   const frames = new Map();
   const node = () => ({ style: { setProperty(name, value) { this[name] = value; } },
-    classList: { toggle(name, active) { this[name] = active; }, remove(name) { this[name] = false; } } });
+    classList: { toggle(name, active) { this[name] = active; } } });
   const context = {
     window: { innerWidth: width, innerHeight: 1194, scrollY: 0,
       addEventListener(name, callback) { context[name] = callback; } },
     document: { body: node() },
-    introduction: { ...node(), get offsetTop() { return 72 + (parseFloat(this.style.top) || 0); }, offsetHeight: 146 },
+    introduction: { ...node(), offsetTop: 72, offsetHeight: 146 },
     introductionSpeed: 0, introductionEnd: 0, introductionDrift: 0,
-    touchInput: { matches: touch }, reducedMotion: { matches: false }, pagePaint, scrollTimeline: timelines && !pagePaint,
-    room: { clientWidth: width - 80, getBoundingClientRect: () => ({ left: 40, top: 300 - context.window.scrollY }), style: {} },
+    touchInput: { matches: touch }, reducedMotion: { matches: false }, scrollTimeline: timelines,
+    room: { clientWidth: width - 80, getBoundingClientRect: () => ({ left: 40, top: 300 }), style: {} },
     guides: node(), grid: false, legend: 3, mobileLayout: 0, roomTop: 0, roomWidth: 0, viewport: 1194,
     mobileLayouts: [{ divisions: 13, gap: 12, space: 40, spans: [11, 9], columns: [0, 4], captions: true }],
     columns: [0, 6, 3, 8, 1, 6], columnSpeeds: [.16, .32, .06, .24], mobileSpeeds,
@@ -33,7 +32,7 @@ function fixture(width, touch, timelines = true, pagePaint = false) {
       image: {}, caption: { offsetHeight: 40 }
     })),
     places: [], activePlace: -1, frame: 0,
-    clamp: (value, min, max) => Math.max(min, Math.min(max, value)), followingTop, parallaxRange, settle, transitionPlans,
+    clamp: (value, min, max) => Math.max(min, Math.min(max, value)), followingTop, parallaxRange,
     wrapIntroduction() { context.layouts = (context.layouts || 0) + 1; },
     stopAnimations() { context.cancellations = (context.cancellations || 0) + 1; },
     requestAnimationFrame(callback) { frames.set(1, callback); return 1; },
@@ -47,65 +46,8 @@ function fixture(width, touch, timelines = true, pagePaint = false) {
   return context;
 }
 
-// Choose the iOS rendering path once, including an iPad requesting desktop
-// websites. Desktop Safari and Android retain their existing rendering mode.
-for (const [navigator, expected] of [
-  [{ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Version/26.1 Mobile Safari/604.1' }, true],
-  [{ userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)' }, true],
-  [{ userAgent: 'Mozilla/5.0 (iPod touch; CPU iPhone OS 15_0 like Mac OS X)' }, true],
-  [{ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15', platform: 'MacIntel', maxTouchPoints: 5 }, true],
-  [{ platform: 'MacIntel', maxTouchPoints: 0 }, false],
-  [{ userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36', platform: 'Linux armv8l', maxTouchPoints: 5 }, false]
-]) {
-  const declarations = source.match(/  const pagePaint = [^\n]+\n  const scrollTimeline = [^\n]+/)[0];
-  const selection = vm.runInNewContext(declarations + '\n({ pagePaint, scrollTimeline });', {
-    navigator, usesPagePaint, CSS: { supports: () => true }
-  });
-  assert.equal(selection.pagePaint, expected);
-  assert.equal(selection.scrollTimeline, !expected);
-}
-
-// On iOS the same composition and parallax remain in normal page painting.
-// No transform or native timeline persists on the gallery or its introduction.
-for (const width of [320, 390, 834, 1366]) {
-  const gallery = fixture(width, true, true, true);
-  const native = fixture(width, true);
-  const initialEnd = gallery.introductionEnd;
-  assert.equal(initialEnd, native.introductionEnd);
-  assert.ok(gallery.photographs.every(photo => !photo.nativeParallax && !photo.element.classList['scroll-parallax']));
-  assert.equal(gallery.introduction.classList['scroll-parallax'], false);
-  assert.deepEqual(gallery.photographs.map(photo => [photo.x, photo.y, photo.width, photo.speed, photo.range]),
-    native.photographs.map(photo => [photo.x, photo.y, photo.width, photo.speed, photo.range]));
-  for (const scroll of [150, 620, 1200, 500, 0]) {
-    gallery.window.scrollY = scroll;
-    gallery.scrollFrame(); gallery.scrollFrame();
-    assert.equal(gallery.frames.size, 1);
-    gallery.flush();
-    assert.equal(gallery.window.scrollY, scroll, 'The fallback leaves native page scrolling in control.');
-    assert.equal(gallery.introduction.style.transform, '');
-    assert.ok(Math.abs(parseFloat(gallery.introduction.style.top) + Math.min(scroll, initialEnd) * gallery.introductionSpeed) < 1e-8);
-    for (const photo of gallery.photographs) {
-      assert.equal(photo.element.style.transform, '');
-      assert.equal(parseFloat(photo.element.style.left), photo.x);
-      assert.equal(parseFloat(photo.element.style.top), photo.y + gallery.driftAt(photo, scroll));
-    }
-    const positions = gallery.photographs.map(photo => photo.element.style.top);
-    const introTop = gallery.introduction.style.top;
-    gallery.layout(); gallery.flush();
-    assert.equal(gallery.introductionEnd, initialEnd, 'A scrolled relayout measures the natural intro without accumulating its relative offset.');
-    assert.equal(gallery.introduction.style.top, introTop);
-    assert.deepEqual(gallery.photographs.map(photo => photo.element.style.top), positions);
-  }
-  gallery.window.scrollY = 150;
-  gallery.scrollFrame(); gallery.flush();
-  gallery.reducedMotion.matches = true;
-  gallery.layout(); gallery.flush();
-  assert.equal(gallery.introduction.style.top, '0px');
-  assert.ok(gallery.photographs.every(photo => photo.drift === 0 && photo.element.style.transform === ''));
-}
-
-// Other touch browsers keep browser-owned motion, even with a trackpad
-// attached. Scrolling cannot mutate or recreate the visible prints.
+// Tablets keep the wider composition but use browser-owned motion, even with a
+// trackpad attached. Scrolling cannot mutate or recreate the visible prints.
 for (const width of [320, 390, 744, 834, 1024, 1194, 1366]) {
   const gallery = fixture(width, true);
   assert.ok(gallery.photographs.every(photo => photo.nativeParallax));
@@ -169,19 +111,17 @@ for (const width of [320, 390, 744, 834, 1024, 1194, 1366]) {
 
 // A tap can run before either scroll-driven implementation paints its latest
 // frame. Measurement must catch up without moving the page or changing layout.
-for (const [timelines, pagePaint] of [[true, false], [false, false], [false, true]]) {
-  const gallery = fixture(390, true, timelines, pagePaint);
+for (const timelines of [true, false]) {
+  const gallery = fixture(390, true, timelines);
   const photo = gallery.photographs[1];
   photo.image.getBoundingClientRect = () => {
-    const paintedTop = pagePaint ? parseFloat(photo.element.style.top) : photo.y + photo.drift;
-    const top = gallery.roomTop + paintedTop - gallery.window.scrollY;
+    const top = gallery.roomTop + photo.y + photo.drift - gallery.window.scrollY;
     return { top, bottom: top + photo.height, left: 40 + photo.x, right: 40 + photo.x + photo.width,
       width: photo.width, height: photo.height };
   };
   gallery.window.scrollTo = () => { throw new Error('Measuring a photograph cannot scroll the gallery.'); };
   gallery.room.getBoundingClientRect = () => { throw new Error('Measurement must reuse the existing gallery layout.'); };
   const oldTransform = photo.element.style.transform;
-  const oldTop = photo.element.style.top;
   gallery.window.scrollY = 350;
   gallery.scrollFrame();
   const stale = photo.image.getBoundingClientRect();
@@ -198,10 +138,7 @@ for (const [timelines, pagePaint] of [[true, false], [false, false], [false, tru
   assert.equal(gallery.window.scrollY, 350);
   if (timelines) assert.equal(photo.element.style.transform, oldTransform, 'Native parallax stays owned by its scroll timeline.');
   else {
-    if (pagePaint) {
-      assert.equal(photo.element.style.transform, '');
-      assert.notEqual(photo.element.style.top, oldTop, 'The pending iOS page paint completes before the rectangle is read.');
-    } else assert.notEqual(photo.element.style.transform, oldTransform, 'The pending fallback paint completes before the rectangle is read.');
+    assert.notEqual(photo.element.style.transform, oldTransform, 'The pending fallback paint completes before the rectangle is read.');
     assert.equal(photo.drift, gallery.driftAt(photo, 350));
   }
 }
@@ -257,69 +194,6 @@ for (const height of [568, 844, 1194]) {
   assert.equal(gallery.introductionDrift, 0, 'Reduced motion restores the intro to its natural position.');
 }
 
-// Switching layouts still uses FLIP. iOS left/top coordinates must not be
-// added a second time by its temporary transform, including scrolled changes.
-for (const pagePaint of [false, true]) for (const scroll of [0, 500]) {
-  const gallery = fixture(390, true, false, pagePaint);
-  const recorded = [];
-  function animate(keyframes, options) {
-    const animation = { target: this, keyframes, options, finished: Promise.resolve(),
-      cancel() { this.cancelled = true; } };
-    recorded.push(animation);
-    return animation;
-  }
-  const rect = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
-  const transform = value => value.match(/translate3d\(([-\d.e+]+)px,([-\d.e+]+)px,0\) scale\(([-\d.e+]+)\)/).slice(1).map(Number);
-  gallery.photographs.forEach(photo => {
-    photo.element.animate = animate;
-    photo.caption.animate = animate;
-    photo.element.getBoundingClientRect = () => {
-      const [x, y] = pagePaint ? [parseFloat(photo.element.style.left), parseFloat(photo.element.style.top)] :
-        photo.element.style.transform.match(/translate3d\(([-\d.e+]+)px,([-\d.e+]+)px,0\)/).slice(1).map(Number);
-      return rect(40 + x, gallery.roomTop + y - gallery.window.scrollY, photo.width, photo.height);
-    };
-  });
-  gallery.introduction.animate = animate;
-  gallery.introduction.getBoundingClientRect = () => rect(40, 72 + gallery.introductionDrift - gallery.window.scrollY, 310, 146);
-  gallery.gridButton = { setAttribute() {}, querySelector: () => ({}) };
-  gallery.announcement = {};
-  gallery.transition = 0;
-  gallery.animations = [];
-  gallery.window.scrollTo = ({ top }) => { gallery.window.scrollY = top; };
-  gallery.window.scrollY = scroll;
-  gallery.scrollFrame(); gallery.flush();
-
-  for (const grid of [true, false]) {
-    recorded.length = 0;
-    const before = gallery.photographs.map(photo => photo.element.getBoundingClientRect());
-    gallery.changeView(() => { gallery.grid = grid; });
-    const after = gallery.photographs.map(photo => photo.element.getBoundingClientRect());
-    const plans = transitionPlans(before, after, gallery.viewport);
-    for (const plan of plans) {
-      const photo = gallery.photographs[plan.index];
-      const animation = recorded.find(item => item.target === photo.element);
-      const [startX, startY, startScale] = transform(animation.keyframes[0].transform);
-      const [endX, endY, endScale] = transform(animation.keyframes.at(-1).transform);
-      const baseLeft = pagePaint ? plan.last.left : 40;
-      const baseTop = pagePaint ? plan.last.top : gallery.roomTop - gallery.window.scrollY;
-      const fromTop = plan.kind === 'enter' ? gallery.clamp(plan.first.top, -plan.first.height - 80, gallery.viewport + 80) : plan.first.top;
-      const toTop = plan.kind === 'exit' ? gallery.clamp(plan.last.top, -plan.last.height - 80, gallery.viewport + 80) : plan.last.top;
-      assert.ok(Math.abs(baseLeft + startX - plan.first.left) < 1e-8);
-      assert.ok(Math.abs(baseTop + startY - fromTop) < 1e-8);
-      assert.ok(Math.abs(startScale * plan.last.width - plan.first.width) < 1e-8);
-      assert.ok(Math.abs(baseLeft + endX - plan.last.left) < 1e-8, 'View changes settle at the final horizontal position without duplicating left.');
-      assert.ok(Math.abs(baseTop + endY - toTop) < 1e-8, 'View changes settle at the final vertical position without duplicating top.');
-      assert.equal(endScale, 1);
-    }
-    await new Promise(resolve => setImmediate(resolve));
-    assert.ok(recorded.every(animation => animation.cancelled));
-    assert.equal(gallery.animations.length, 0);
-    if (pagePaint) assert.ok(gallery.photographs.every(photo => photo.element.style.transform === ''),
-      'After a view change iOS restores ordinary page painting with no retained animation layer.');
-    gallery.flush();
-  }
-}
-
 // Modern desktop browsers use the same parallax geometry; their remaining
 // scroll callback only tracks the location rail. Older desktops retain motion.
 const desktop = fixture(1280, false);
@@ -367,4 +241,4 @@ assert.notEqual(legacy.photographs[0].element.style.transform, original);
 desktop.reducedMotion.matches = true;
 desktop.layout();
 assert.ok(desktop.photographs.every(photo => photo.speed === 0 && !photo.nativeParallax));
-console.log('Scrolling checks passed: iOS page painting, stable intro relayout, pending-tap geometry, FLIP endpoints, matching native/fallback motion, toolbar stability, desktop motion, and reduced motion.');
+console.log('Scrolling checks passed: upward mobile drift, varied speeds, matching native/fallback motion, navigation geometry, toolbar stability, desktop motion, and reduced motion.');
