@@ -1,3 +1,6 @@
+/* Only the root paints the viewport scrollbar. Keep its modal color change
+   from being inherited by every scrolled photograph and nested scroll layer. */
+body { scrollbar-color: auto; }
 main { padding-bottom: 72px; }
 .introduction {
   position: relative;
