@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import vm from 'node:vm';
 import { createThumbnailLoader } from '../public/js/fotografia-images.js';
 
 const observed = new Set();
@@ -65,3 +67,93 @@ assert.equal(secondImage.style.visibility, '');
 assert.equal(observed.size, 0);
 assert.equal(image.src, jpeg, 'Reconnecting leaves the already recovered photograph alone.');
 console.log('Thumbnail recovery passed for responsive source failure, JPEG fallback, re-entry and reconnection.');
+
+// Exercise the actual gallery handlers with delayed load and decode events.
+const gallery = await fs.readFile(new URL('../public/js/fotografia.js', import.meta.url), 'utf8');
+const section = gallery.slice(gallery.indexOf('  // MARK: - Photographic development'), gallery.indexOf('  // MARK: - The location rail'));
+const classes = () => {
+  const values = new Set();
+  return { add: name => values.add(name), contains: name => values.has(name), remove: name => values.delete(name) };
+};
+const calls = [];
+let leave;
+function record(elements, options) {
+  const call = { elements, options, stopped: false };
+  calls.push(call);
+  return () => { call.stopped = true; };
+}
+const context = vm.createContext({
+  window: { scrollY: 12000, innerHeight: 844 }, document: { documentElement: { classList: classes() } },
+  roomTop: 0, driftAt: () => 0, clamp: (n, min, max) => Math.max(min, Math.min(n, max)),
+  detail: { isOpen: false }, reducedMotion: { matches: false }, settings: { effect: 'page', red: false },
+  entranceVersion: 0, cancelDevelopment() {}, performance: { now: () => 100 },
+  photographs: [], introduction: { children: [] }, arrive: reveal => reveal(0),
+  develop: record, developText: record,
+  IntersectionObserver: class {
+    constructor(callback) { leave = target => callback([{ target, isIntersecting: false }]); }
+    observe() {} unobserve() {} disconnect() {}
+  }
+});
+vm.runInContext(section, context);
+function thumbnail(y = 12200) {
+  const element = { classList: classes() };
+  const image = Object.assign(new EventTarget(), { complete: true, naturalWidth: 640, decode: async () => {} });
+  const photo = { element, image, caption: {}, y, height: 300 };
+  context.watchThumbnail(photo);
+  return { ...photo, pending: () => element.classList.contains('is-pending'), load: () => image.dispatchEvent(new Event('load')) };
+}
+const first = thumbnail();
+context.photographs.push(first);
+await context.enterGallery();
+first.load();
+assert.equal(calls.length, 3, 'The entrance already developed this print and caption.');
+assert.equal(first.pending(), false);
+calls.length = 0;
+
+const delayed = thumbnail();
+let finishDecode;
+delayed.image.decode = () => new Promise(resolve => { finishDecode = resolve; });
+delayed.load();
+assert.ok(delayed.pending(), 'The full-color bitmap cannot paint while decode is pending.');
+assert.equal(calls.length, 0);
+finishDecode();
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(delayed.pending(), false);
+assert.equal(calls[0].elements[0], delayed.image);
+assert.equal(calls[0].options.delay, 0);
+assert.equal(calls[1].elements[0], delayed.caption);
+assert.equal(calls[1].options.delay, 1400);
+assert.equal(calls[1].options.duration, 1000);
+const adjacent = thumbnail(12600);
+adjacent.load();
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(calls[2].options.delay, 200);
+assert.equal(calls[3].options.delay, 1600);
+leave(delayed.element);
+assert.ok(calls[0].stopped && calls[1].stopped && !calls[2].stopped);
+context.stopEntrance();
+assert.ok(calls.every(call => call.stopped));
+
+delayed.load();
+const passed = thumbnail();
+passed.image.decode = () => new Promise(resolve => { finishDecode = resolve; });
+passed.load();
+context.window.scrollY += 2000;
+finishDecode();
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(passed.pending(), false);
+assert.equal(calls.length, 4, 'A swipe during decode cannot start an offscreen exposure.');
+context.window.scrollY -= 2000;
+const prefetch = thumbnail(18500);
+prefetch.load();
+context.reducedMotion.matches = true;
+const reduced = thumbnail();
+reduced.load();
+context.reducedMotion.matches = false;
+context.detail.isOpen = true;
+const covered = thumbnail();
+covered.load();
+await new Promise(resolve => setImmediate(resolve));
+assert.ok([prefetch, reduced, covered].every(print => !print.pending()));
+assert.equal(calls.length, 4, 'Source upgrades, prefetch, reduced motion and lightbox returns skip development.');
+console.log('Late gallery development passed for delayed decoding, one-time exposure, caption timing and cleanup.');

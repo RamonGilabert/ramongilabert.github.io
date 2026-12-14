@@ -15,7 +15,8 @@ main { padding-bottom: 72px; }
 .message { margin: 100px 0; color: var(--quiet); font-size: 14px; }
 .message a { text-decoration: underline; }
 .message:empty { display: none; }
-.is-loading .introduction, .is-loading .photograph { opacity: 0; }
+.is-loading .introduction, .is-loading .photograph,
+.photograph.is-pending:not(.unavailable) { opacity: 0; }
 
 /* MARK: - Photographs */
 

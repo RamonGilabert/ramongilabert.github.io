@@ -156,6 +156,7 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
       });
     });
 
+    photographs.forEach(watchThumbnail);
     room.append(fragment);
     connectPhotoInput(room, photographs, detail);
     layout();
@@ -408,21 +409,77 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
 
   // MARK: - Photographic development on arrival
 
+  const photoStagger = 200;
+  let nextExposure = 0;
+  const latePrints = new Map();
+  // Stop rendering a late exposure once the swipe carries it out of view.
+  const printObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) continue;
+      latePrints.get(entry.target)?.();
+      latePrints.delete(entry.target);
+      printObserver.unobserve(entry.target);
+    }
+  }, { rootMargin: '120px 0px' });
+
+  function nearbyPrint(photo) {
+    const scroll = window.scrollY;
+    const top = roomTop + photo.y + driftAt(photo, scroll) - scroll;
+    return top < window.innerHeight + 120 && top + photo.height > -120;
+  }
+
+  function developPrints(photos, delay) {
+    const stopPhotos = develop(photos.map(photo => photo.image), { red: () => settings.red, stagger: photoStagger, delay });
+    // Captions follow their own photograph, independent of introduction wrapping.
+    const stopCaptions = developText(photos.map(photo => photo.caption), { duration: 1000, stagger: photoStagger, delay: delay + 1400 });
+    return function() { stopPhotos(); stopCaptions(); };
+  }
+
+  function watchThumbnail(photo) {
+    const { element, image } = photo;
+    function shouldDevelop() {
+      // The page entrance owns its batch. Prefetched prints and lightbox
+      // return destinations should be ready to show without another entrance.
+      return !reducedMotion.matches && settings.effect === 'page' && !detail.isOpen &&
+        !document.documentElement.classList.contains('is-loading') && nearbyPrint(photo);
+    }
+    // Hide the first paint, including progressive decodes. The failure link
+    // stays usable while the loader tries a JPEG or waits to reconnect.
+    element.classList.add('is-pending');
+    image.addEventListener('load', async function ready() {
+      const version = entranceVersion;
+      const reveal = element.classList.contains('is-pending') && shouldDevelop();
+      if (reveal) await image.decode().catch(() => {});
+      // A responsive source change can interrupt decode and fire load again.
+      if (!image.complete || !image.naturalWidth) return;
+      image.removeEventListener('load', ready);
+      if (!element.classList.contains('is-pending')) return;
+      element.classList.remove('is-pending');
+      if (!reveal || version !== entranceVersion || !shouldDevelop()) return;
+      // Space simultaneous loads like the opening prints, without a long
+      // queue when a fast swipe lands in a dense contact sheet.
+      const now = performance.now();
+      const delay = latePrints.size ? clamp(nextExposure - now, 0, photoStagger * 2) : 0;
+      nextExposure = now + delay + photoStagger;
+      latePrints.set(element, developPrints([photo], delay));
+      printObserver.observe(element);
+    });
+  }
+
   function stopEntrance() {
     entranceVersion++;
     cancelDevelopment();
+    printObserver.disconnect();
+    latePrints.forEach(stop => stop());
+    latePrints.clear();
     document.documentElement.classList.remove('is-loading', 'is-arriving', 'is-entering');
   }
 
   async function enterGallery() {
     cancelDevelopment();
     const version = ++entranceVersion;
-    const scroll = window.scrollY;
-    const nearby = photographs.filter(photo => {
-      const top = roomTop + photo.y + driftAt(photo, scroll) - scroll;
-      return top < viewport + 120 && top + photo.height > -120;
-    }).sort((a, b) => a.y - b.y || a.x - b.x);
-    await Promise.allSettled(nearby.map(photo => photo.image.decode()));
+    if (!reducedMotion.matches && settings.effect === 'page') document.documentElement.classList.add('is-loading');
+    await Promise.allSettled(photographs.filter(nearbyPrint).map(photo => photo.image.decode()));
     if (version !== entranceVersion) return;
     if (reducedMotion.matches || settings.effect !== 'page') {
       document.documentElement.classList.remove('is-loading');
@@ -430,11 +487,14 @@ import { followingTop, parallaxRange, mobileSpeeds } from './fotografia-layout.j
       return;
     }
     arrive(function(delay) {
-      const stopPhotos = develop(nearby.map(photo => photo.image), { red: () => settings.red, stagger: 200, delay: delay });
+      // Scroll may have moved during decode. Leave failed sources pending so
+      // a successful fallback still gets its own first exposure.
+      const nearby = photographs.filter(photo => nearbyPrint(photo) && photo.image.complete && photo.image.naturalWidth)
+        .sort((a, b) => a.y - b.y || a.x - b.x);
+      nearby.forEach(photo => photo.element.classList.remove('is-pending'));
+      const stopPhotos = developPrints(nearby, delay);
       const stopText = developText(introduction.children, { delay: delay });
-      // Captions follow their own photograph, independent of introduction wrapping.
-      const stopCaptions = developText(nearby.map(photo => photo.caption), { duration: 1000, stagger: 200, delay: delay + 1400 });
-      cancelDevelopment = function() { stopPhotos(); stopText(); stopCaptions(); };
+      cancelDevelopment = function() { stopPhotos(); stopText(); };
       document.documentElement.classList.remove('is-loading');
     });
   }
